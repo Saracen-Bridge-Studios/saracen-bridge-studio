@@ -18,11 +18,16 @@ POLL = 2.0
 _current: dict | None = None            # the job the worker is on right now, whatever its row says (1.3.1)
 
 
-def busy() -> dict | None:
+def busy(owner: str | None = None) -> dict | None:
     """The job the worker is actually on. A cancelled job stays here until the step in hand ends, which is how new work
-    could wait "behind other AI work" with nothing shown as running (Jon's Mac, 18 Nov)."""
+    could wait "behind other AI work" with nothing shown as running (Jon's Mac, 18 Nov). On the web (1.3.11) only the
+    job's owner sees which job it is; anyone else is told only that the AI is busy with someone else's work."""
     j = _current
-    return {k: j.get(k) for k in ("id", "kind", "tool", "run_id", "title")} if j else None
+    if not j:
+        return None
+    if store._web() and owner is not None and j.get("_owner", "") != owner:
+        return {"id": None, "kind": "other", "tool": "", "run_id": "", "title": "Another person's work", "other": True}
+    return {k: j.get(k) for k in ("id", "kind", "tool", "run_id", "title")}
 
 
 def ensure_worker(delay: float = 0) -> None:
@@ -34,7 +39,12 @@ def ensure_worker(delay: float = 0) -> None:
         if _thread and _thread.is_alive():
             _wake.set()
             return
-        store.requeue_interrupted()
+        if store._web():
+            for email in _web_owners():
+                with store.as_user(email):
+                    store.requeue_interrupted()
+        else:
+            store.requeue_interrupted()
         _stop.clear()
         _wake.clear()
         _thread = threading.Thread(target=_loop, args=(delay,), name="studio-jobs", daemon=True)
@@ -52,27 +62,58 @@ def _loop(delay: float = 0) -> None:
     if delay:
         _wake.wait(delay)
     while not _stop.is_set():
-        job = store.claim_job()
+        owner, job = _claim()
         if not job:
             _stop.wait(POLL)
             continue
-        global _current
-        _current = job
-        try:
-            HANDLERS[job["kind"]](job)
-            if store.get_job(job["id"])["status"] == "running":
-                store.set_job(job["id"], status="done", progress="Done")
-        except InterruptedError:
-            store.set_job(job["id"], status="cancelled", progress="Cancelled")
-        except FileNotFoundError as e:    # the script was removed from the Library while its job waited or ran
-            if store.get_job(job["id"])["status"] == "running":
-                store.set_job(job["id"], status="error", error=f"That script is no longer in the Library ({e.__class__.__name__}).")
-        except Exception as e:  # noqa: BLE001 - one bad script must not stop the queue
-            if store.get_job(job["id"])["status"] == "running":     # a job stopped meanwhile stays "cancelled", not "failed"
-                store.set_job(job["id"], status="error", error=f"{e.__class__.__name__}: {e}"[:500])
-            traceback.print_exc()
-        finally:
-            _current = None
+        with store.as_user(owner):
+            _run(job, owner)
+
+
+def _web_owners() -> list[str]:
+    """Everyone with a sign-in, in a fixed order (1.3.11)."""
+    from . import web
+    return sorted(web.users())
+
+
+_turn = 0
+
+
+def _claim() -> tuple[str, dict | None]:
+    """The next job. On the web each person's queue lives in their own Library, so the worker takes turns between
+    people (one job each in turn): one person's long list never holds everyone else up."""
+    global _turn
+    if not store._web():
+        return "", store.claim_job()
+    owners = _web_owners()
+    for i in range(len(owners)):
+        email = owners[(_turn + i) % len(owners)]
+        with store.as_user(email):
+            job = store.claim_job()
+        if job:
+            _turn = (_turn + i + 1) % max(len(owners), 1)
+            return email, job
+    return "", None
+
+
+def _run(job: dict, owner: str) -> None:
+    global _current
+    _current = dict(job, _owner=owner)
+    try:
+        HANDLERS[job["kind"]](job)
+        if store.get_job(job["id"])["status"] == "running":
+            store.set_job(job["id"], status="done", progress="Done")
+    except InterruptedError:
+        store.set_job(job["id"], status="cancelled", progress="Cancelled")
+    except FileNotFoundError as e:    # the script was removed from the Library while its job waited or ran
+        if store.get_job(job["id"])["status"] == "running":
+            store.set_job(job["id"], status="error", error=f"That script is no longer in the Library ({e.__class__.__name__}).")
+    except Exception as e:  # noqa: BLE001 - one bad script must not stop the queue
+        if store.get_job(job["id"])["status"] == "running":     # a job stopped meanwhile stays "cancelled", not "failed"
+            store.set_job(job["id"], status="error", error=f"{e.__class__.__name__}: {e}"[:500])
+        traceback.print_exc()
+    finally:
+        _current = None
 
 
 def run_coverage(job: dict) -> None:

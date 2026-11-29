@@ -4,7 +4,12 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
-## 1.3.11 (unreleased)
+## 1.3.11 (28 Nov 2026), everyone's work is private on the web
+Tim, 28 Nov: "Anyone who logs in to web Saracen can see Jon or my full files and history and films. User permissions need to be set."
+- Fixed: on the web version every sign-in now has its own Library: their scripts, coverage, schedules, budgets, casting, sales estimates, brand shortlist, agents list, Removed list and AI queue. Nobody else sees them, admins included. Asking for someone else's item by its address gets the same "isn't in your Library" answer as an item that never existed. (S-144)
+- Changed: the AI queue still runs one job at a time on the one engine, taking turns between people, so one person's long list doesn't hold everyone up. Someone waiting behind another person's job sees "Another person's work", never its title. Scanned scripts being read show only to the person who sent them. (S-144)
+- Changed: the Library everyone could see before 1.3.11 was Tim's and Jon's work, so on first start it is copied to each admin's own Library (each can remove what isn't theirs) and the shared copy is moved aside into a backup folder on the host that the page can't reach. Members start empty. Waiting AI work is kept in one admin's copy only, so it doesn't run twice. (S-144)
+- Changed: on the web, the team-wide settings can be changed by an admin only. (S-144)
 - Fixed: the budget's summary line read "Spain, , crew tier 2" when no region was set; a blank region is now left out. (S-143)
 
 ## 1.3.10 (22 Nov 2026), a key is checked before it's kept

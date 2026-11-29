@@ -96,7 +96,7 @@ def candidate_dirs() -> list[Path]:
     dirs = [Path(os.environ["STUDIO_LLM_DIR"])] if os.environ.get("STUDIO_LLM_DIR") else []
     if getattr(sys, "frozen", False) and sys.platform != "darwin":   # never write inside a signed Mac app
         dirs.append(Path(sys.executable).resolve().parent / "llm")
-    dirs.append(store.home() / "llm")
+    dirs.append(store.base() / "llm")
     return dirs
 
 

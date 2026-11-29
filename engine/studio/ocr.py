@@ -74,8 +74,10 @@ def _cache_dir() -> Path:
 
 def progress() -> list[dict]:
     """Scanned scripts being read now: pages done of pages."""
+    from . import store
+    me = store.current_user()                                    # 1.3.11: on the web, only your own scans
     with _lock:
-        return [dict(v) for v in _active.values()]
+        return [{k: x for k, x in v.items() if k != "owner"} for v in _active.values() if v.get("owner", "") == me]
 
 
 def pdf_pages(data: bytes, name: str = "") -> list[str]:
@@ -90,7 +92,8 @@ def pdf_pages(data: bytes, name: str = "") -> list[str]:
     import pypdfium2 as pdfium
     pdf = pdfium.PdfDocument(data)
     n = len(pdf)
-    state = {"file": name, "done": 0, "pages": n}
+    from . import store
+    state = {"file": name, "done": 0, "pages": n, "owner": store.current_user()}
     with _lock:
         _active[key] = state
 

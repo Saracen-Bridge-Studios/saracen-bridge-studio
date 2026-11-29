@@ -187,7 +187,7 @@ def _db_path() -> Path:
     shipped = refdata.app_root() / "data" / DB_NAME
     if shipped.exists():
         return shipped
-    local = store.home() / DB_NAME
+    local = store.base() / DB_NAME
     with _LOCK:
         if not local.exists() and sources_root().exists():
             build(local)

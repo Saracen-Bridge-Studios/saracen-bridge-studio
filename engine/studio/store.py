@@ -2,6 +2,9 @@
 Mac: ~/Library/Application Support/SaracenStudio."""
 from __future__ import annotations
 
+import contextlib
+import contextvars
+import hashlib
 import json
 import os
 import re
@@ -34,15 +37,62 @@ def default_home(platform: str = sys.platform) -> str:
     return os.path.join(Path.home(), ".saracen-studio")
 
 
-def home() -> Path:
-    base = os.environ.get("STUDIO_HOME") or default_home()
-    p = Path(base)
+def base() -> Path:
+    """The data folder itself. On the desktop this is the whole store. On the web it holds only what the team shares:
+    the sign-ins, the AI brain's settings and keys, the downloaded engine. Each person's own work is under users/."""
+    p = Path(os.environ.get("STUDIO_HOME") or default_home())
     p.mkdir(parents=True, exist_ok=True)
     return p
 
 
+# 1.3.11 (Tim, 28 Nov: "anyone who logs in to web Saracen can see Jon or my full files and history and films. User
+# permissions need to be set"): on the web every person has their own Library. The signed-in person is carried with
+# each request (and each AI job) in this context value, and home() is that person's own folder. Without a person, the
+# web store is an empty folder no one owns, so a missed path shows nothing rather than someone else's scripts.
+_USER: contextvars.ContextVar[str] = contextvars.ContextVar("studio_user", default="")
+NOBODY = "_nobody"
+
+
+def _web() -> bool:
+    return os.environ.get("STUDIO_WEB") == "1"
+
+
+def user_folder_name(email: str) -> str:
+    e = (email or "").strip().lower()
+    if not e:
+        return NOBODY
+    tag = hashlib.sha256(e.encode()).hexdigest()[:10]
+    return f"{re.sub(r'[^a-z0-9]+', '-', e.split('@')[0]).strip('-')[:24] or 'user'}-{tag}"
+
+
+def current_user() -> str:
+    return _USER.get()
+
+
+@contextlib.contextmanager
+def as_user(email: str):
+    token = _USER.set((email or "").strip().lower())
+    try:
+        yield
+    finally:
+        _USER.reset(token)
+
+
+def home() -> Path:
+    b = base()
+    if not _web():
+        return b
+    email = _USER.get()
+    p = b / "users" / user_folder_name(email)
+    if not p.exists():
+        p.mkdir(parents=True, exist_ok=True)
+        if email:
+            (p / "owner.json").write_text(json.dumps({"email": email}), encoding="utf-8")
+    return p
+
+
 def load_settings() -> dict:
-    f = home() / "settings.json"
+    f = base() / "settings.json"
     s = json.loads(json.dumps(DEFAULT_SETTINGS))
     if f.exists():
         saved = json.loads(f.read_text(encoding="utf-8"))
@@ -59,7 +109,7 @@ def load_settings() -> dict:
 
 
 def save_settings(s: dict) -> dict:
-    (home() / "settings.json").write_text(json.dumps(s, indent=2), encoding="utf-8")
+    (base() / "settings.json").write_text(json.dumps(s, indent=2), encoding="utf-8")
     return s
 
 
@@ -531,3 +581,52 @@ def delete_removed(key: str | None = None) -> int:
     for d in dirs:
         shutil.rmtree(d)
     return len(dirs)
+
+
+# ---------------------------------------------------------------- private Libraries on the web (1.3.11)
+SHARED_ITEMS = ("runs", "library.db", "removed", "brand_shortlist.json", "agents.db", "ocr")
+SHARED_BACKUP = "_shared_library_before_1.3.11"
+
+
+def migrate_shared_library(admins: list[str]) -> dict:
+    """Before 1.3.11 the web version had one Library that every sign-in could see. That Library was Tim's and Jon's
+    work, so it goes to the admins only: each admin gets their own copy in their own folder (they can remove what isn't
+    theirs), and the shared copy is moved aside into a backup folder no one can reach from the page. Members start
+    with an empty Library. Runs once; queued AI work is kept in the first admin's copy only, so nothing runs twice."""
+    if not _web():
+        return {"moved": False}
+    b = base()
+    items = [n for n in SHARED_ITEMS if (b / n).exists()]
+    if not items or not admins:
+        return {"moved": False}
+    import shutil
+    first = True
+    for email in admins:
+        with as_user(email):
+            dest = home()
+        for n in items:
+            src, dst = b / n, dest / n
+            if dst.exists():
+                continue
+            if src.is_dir():
+                shutil.copytree(src, dst)
+            else:
+                shutil.copy2(src, dst)
+        if not first and (dest / "library.db").exists():
+            con = sqlite3.connect(dest / "library.db")
+            try:
+                con.execute("UPDATE jobs SET status='cancelled', progress='Kept in the other admin''s Library' "
+                            "WHERE status IN ('queued','running')")
+                con.commit()
+            except sqlite3.Error:
+                pass
+            finally:
+                con.close()
+        first = False
+    backup = b / SHARED_BACKUP
+    backup.mkdir(exist_ok=True)
+    for n in items:
+        target = backup / n
+        if not target.exists():
+            (b / n).rename(target)
+    return {"moved": True, "items": items, "admins": admins}

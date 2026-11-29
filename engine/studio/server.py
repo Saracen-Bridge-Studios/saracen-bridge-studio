@@ -23,12 +23,20 @@ from starlette.concurrency import run_in_threadpool
 from . import web
 from . import agents, agreement, assist, bfi, bfiread, brandspot, budget, casting, coverage, estimates, schedreason, sales, fetch, finance, greenlight, incentive, jobs, keys, knowledge, llm, lookbook, lookups, ocr, producerfee, refdata, script, store, termsheet
 
-VERSION = "1.3.10"
+VERSION = "1.3.11"
 UI_DIR = refdata.app_root() / "ui"
 CATALOG = json.loads((refdata.app_root() / "tools" / "catalog.json").read_text(encoding="utf-8"))
 GENRES = json.loads((refdata.app_root() / "tools" / "genres.json").read_text(encoding="utf-8"))   # Tim's list (1.1.2)
 
 app = FastAPI(title="Saracen Bridge Studio", version=VERSION, docs_url=None, redoc_url=None)
+
+
+@app.exception_handler(FileNotFoundError)
+async def _not_in_library(request, exc: FileNotFoundError):
+    """An item that isn't in this person's Library is simply not found (1.3.11): another person's script on the web
+    gives the same answer as one that never existed, so nothing is given away."""
+    from fastapi.responses import JSONResponse
+    return JSONResponse(status_code=404, content={"detail": "That item isn't in your Library."})
 
 
 @app.exception_handler(Exception)
@@ -40,7 +48,8 @@ async def _unexpected(request, exc: Exception):
     return JSONResponse(status_code=500, content={"detail": (
         f"Something went wrong inside the Studio ({exc.__class__.__name__}). It isn't your file, the internet or your "
         f"account: everything here runs on this computer. Try once more. If it happens again, send studio.log from "
-        f"the Studio's data folder ({store.home()}) to whoever looks after your Studio.")})
+        f"the Studio's data folder ({'on the host computer' if web.ENABLED else store.home()}) to whoever looks after "
+        f"your Studio.")})
 
 
 # ---------- web mode (1.3.0): team sign-in in front of everything; see engine/studio/web.py ----------
@@ -68,7 +77,8 @@ async def _web_gate(request, call_next):
     if path.startswith(_WEB_DESKTOP_ONLY):
         return JSONResponse(status_code=403, content={"detail": "That's part of the desktop Studio, not the web version."})
     request.state.user = user
-    return await call_next(request)
+    with store.as_user(user.get("email", "")):        # 1.3.11: this person's own Library, and only theirs
+        return await call_next(request)
 
 
 def _web_user(request) -> dict:
@@ -351,7 +361,9 @@ def get_settings():
 
 
 @app.put("/api/settings")
-def put_settings(s: dict = Body(...)):
+def put_settings(request: Request, s: dict = Body(...)):
+    if web.ENABLED:                                       # 1.3.11: on the web the settings are the whole team's
+        _web_admin(request)
     return store.save_settings(s)
 
 
@@ -741,8 +753,10 @@ def refresh_library_once():
                     fresh_breakdown(tool, r["id"])
                 except Exception:  # noqa: BLE001
                     pass
+    import contextvars
     import threading
-    threading.Thread(target=work, name="studio-reread", daemon=True).start()
+    ctx = contextvars.copy_context()                      # 1.3.11: the re-read stays in the signed-in person's Library
+    threading.Thread(target=ctx.run, args=(work,), name="studio-reread", daemon=True).start()
 
 
 # ---------- removing from the Library (1.3.1) ----------
@@ -1264,7 +1278,7 @@ def jobs_active():
     order (1.3.1). "finishing" is a stopped job whose step in hand hasn't ended yet: the next job starts when it does."""
     jobs.ensure_worker()
     out = store.active_jobs()
-    b = jobs.busy()
+    b = jobs.busy(store.current_user())
     out["finishing"] = b if b and not any(j["id"] == b["id"] for j in out["jobs"]) else None
     out["kinds"] = JOB_KINDS
     return out
@@ -1273,7 +1287,7 @@ def jobs_active():
 @app.post("/api/jobs/stop-all")
 def jobs_stop_all():
     """Stop all (Tim, 18 Nov): every running and waiting job is cancelled. Scripts and finished work stay."""
-    return {"stopped": store.cancel_all(), "finishing": jobs.busy()}
+    return {"stopped": store.cancel_all(), "finishing": jobs.busy(store.current_user())}
 
 
 @app.post("/api/jobs/clear-history")
@@ -1853,6 +1867,14 @@ def agents_suggest(body: dict = Body(...)):
 
 from .room.routes import router as _room_router   # noqa: E402 - the Room (1.0.8)
 app.include_router(_room_router)
+
+
+@app.on_event("startup")
+def _private_libraries():
+    """1.3.11: on the web, the old shared Library goes to the admins only, once (store.migrate_shared_library)."""
+    if web.ENABLED:
+        admins = sorted(e for e, u in web.users().items() if u.get("role") == "admin")
+        store.migrate_shared_library(admins)
 
 
 @app.on_event("startup")

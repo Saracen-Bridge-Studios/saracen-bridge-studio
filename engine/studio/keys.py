@@ -20,7 +20,7 @@ FILE = "cloud_keys.json"
 
 
 def _path():
-    return store.home() / FILE
+    return store.base() / FILE
 
 
 if sys.platform == "win32":

@@ -56,7 +56,7 @@ class WebError(Exception):
 
 # ---------------------------------------------------------------- people
 def _users_path() -> Path:
-    return store.home() / USERS_FILE
+    return store.base() / USERS_FILE
 
 
 def users() -> dict:

@@ -258,7 +258,7 @@ def _llm_dirs() -> list[Path]:
         dirs.append(Path(sys.executable).resolve().parent / "llm")
     dirs.append(refdata.app_root() / "llm")
     from . import store, web
-    dirs.append(store.home() / "llm")      # where the Studio downloads Gemma when the install folder is read-only
+    dirs.append(store.base() / "llm")      # where the Studio downloads Gemma when the install folder is read-only
     if web.ENABLED:                        # a web host on this computer uses the Gemma its desktop Studio already has
         dirs.append(Path(store.default_home()) / "llm")
     return dirs
@@ -488,7 +488,7 @@ def _reap_stale() -> None:
     engine's process id is kept in the data folder and checked on the next start."""
     if sys.platform == "win32":
         return
-    f = store.home() / PIDFILE
+    f = store.base() / PIDFILE
     try:
         pid = int(f.read_text().strip())
     except (OSError, ValueError):
@@ -566,7 +566,7 @@ class _Bundled:
             s.bind(("127.0.0.1", 0))
             port = s.getsockname()[1]
         _reap_stale()
-        log = open(store.home() / "llm-server.log", "ab")
+        log = open(store.base() / "llm-server.log", "ab")
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
         args = [str(exe), "-m", str(gguf), "--host", "127.0.0.1", "--port", str(port),
                 "-c", str(ctx * slots), "-np", str(slots), "-ngl", str(gpu_layers), "--jinja", "--no-webui"]
@@ -580,7 +580,7 @@ class _Bundled:
         _tie_to_studio(self.proc)
         if sys.platform != "win32":
             try:
-                (store.home() / PIDFILE).write_text(str(self.proc.pid))
+                (store.base() / PIDFILE).write_text(str(self.proc.pid))
             except OSError:
                 pass
         self.url = f"http://127.0.0.1:{port}"
@@ -615,7 +615,7 @@ class _Bundled:
             except subprocess.TimeoutExpired:
                 self.proc.kill()
         if self.proc is not None and sys.platform != "win32":
-            (store.home() / PIDFILE).unlink(missing_ok=True)
+            (store.base() / PIDFILE).unlink(missing_ok=True)
         self.proc = None
 
 

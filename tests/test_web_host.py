@@ -228,3 +228,71 @@ def test_no_written_in_model_when_the_account_can_say(monkeypatch):
     llm._PICKED.clear()
     monkeypatch.setattr(llm, "cloud_models", boom)
     assert llm.pick_cloud_model("openai", "sk-test-key-2") == "gpt-6.1-terra"     # unreachable: the built-in name as last resort
+
+
+def test_each_person_sees_only_their_own_library(tmp_path, monkeypatch):
+    """1.3.11 (Tim, 28 Nov: "anyone who logs in to web Saracen can see Jon or my full files and history and films.
+    User permissions need to be set"): every sign-in has its own Library, its own AI queue and its own Removed list."""
+    from studio import jobs, store, web
+    monkeypatch.setenv("STUDIO_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("STUDIO_WEB", "1")
+    monkeypatch.setattr(web, "ENABLED", True)
+    monkeypatch.setattr(web, "SCRYPT", {"n": 2 ** 10, "r": 8, "p": 1, "dklen": 32})
+    monkeypatch.setattr(jobs, "ensure_worker", lambda delay=0: None)
+    web._sessions.clear(); web._fails.clear()
+    from fastapi.testclient import TestClient
+    from studio.server import app
+    web.add_user("tim@example.com", "Tim", "admin", "correct horse battery")
+    web.add_user("jon@example.com", "Jon", "admin", "correct horse battery")
+    web.add_user("guest@example.com", "Guest", "member", "correct horse battery")
+    with store.as_user("tim@example.com"):
+        rec = store.save_run("coverage", "TIMS SECRET FILM", {"file": "a.txt"}, {"breakdown": {}}, {"a.txt": b"INT. HOUSE"})
+        store.enqueue("coverage", "coverage", rec["id"], "TIMS SECRET FILM")
+    assert not (store.base() / "runs").exists()                   # nothing lands in the shared folder
+
+    def signed_in(email):
+        c = TestClient(app)
+        assert c.post("/api/web/login", json={"email": email, "password": "correct horse battery"}).status_code == 200
+        return c
+
+    tim, jon, guest = signed_in("tim@example.com"), signed_in("jon@example.com"), signed_in("guest@example.com")
+    assert [r["title"] for r in tim.get("/api/runs").json()["runs"]] == ["TIMS SECRET FILM"]
+    for other in (jon, guest):                                    # another admin and a member alike
+        assert other.get("/api/runs").json()["runs"] == []
+        assert other.get(f"/api/runs/coverage/{rec['id']}").status_code == 404
+        assert other.get(f"/api/runs/coverage/{rec['id']}/files/a.txt").status_code == 404
+        assert other.get("/api/jobs").json()["jobs"] == []
+        assert "TIMS SECRET FILM" not in other.get("/api/jobs/active").text
+        assert other.post("/api/runs/remove", json={"items": [{"tool": "coverage", "id": rec["id"]}]}).status_code in (200, 404)
+    assert [r["title"] for r in tim.get("/api/runs").json()["runs"]] == ["TIMS SECRET FILM"]   # still there, untouched
+
+    with store.as_user("tim@example.com"):                        # the worker runs Tim's job inside Tim's Library
+        owner, job = jobs._claim()
+    assert owner == "tim@example.com" and job["title"] == "TIMS SECRET FILM"
+    jobs._current = dict(job, _owner=owner)
+    try:
+        assert jobs.busy("jon@example.com")["title"] == "Another person's work"
+        assert jobs.busy("tim@example.com")["title"] == "TIMS SECRET FILM"
+    finally:
+        jobs._current = None
+
+
+def test_the_old_shared_library_goes_to_the_admins_only(tmp_path, monkeypatch):
+    """1.3.11: what everyone could see before is Tim's and Jon's work, so it moves to the two admins; members start empty."""
+    from studio import store
+    monkeypatch.setenv("STUDIO_HOME", str(tmp_path / "home"))
+    monkeypatch.delenv("STUDIO_WEB", raising=False)
+    rec = store.save_run("coverage", "OLD SHARED FILM", {"file": "a.txt"}, {"breakdown": {}}, {"a.txt": b"x"})
+    store.enqueue("coverage", "coverage", rec["id"], "OLD SHARED FILM")
+    monkeypatch.setenv("STUDIO_WEB", "1")
+    out = store.migrate_shared_library(["jon@example.com", "tim@example.com"])
+    assert out["moved"] and not (store.base() / "runs").exists() and (store.base() / store.SHARED_BACKUP / "runs").exists()
+    queued = []
+    for email in ("jon@example.com", "tim@example.com"):
+        with store.as_user(email):
+            assert [r["title"] for r in store.list_runs()["runs"]] == ["OLD SHARED FILM"]
+            queued.append(len(store.active_jobs()["jobs"]))
+    assert sorted(queued) == [0, 1]                               # the waiting AI work runs once, not twice
+    with store.as_user("guest@example.com"):
+        assert store.list_runs()["runs"] == []
+    assert not store.migrate_shared_library(["tim@example.com"])["moved"]   # once only
