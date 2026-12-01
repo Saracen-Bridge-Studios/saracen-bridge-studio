@@ -4,10 +4,13 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
-## 1.3.12 (30 Nov 2026), only Tim and Jon are admins
+## 1.3.12 (30 Nov 2026), only Tim and Jon are admins, and Jon's other fixes
 Tim, 30 Nov, passing on Jon: anyone who signs up can see Jon's private films and quotes; "no one but Jon and I should have admin access".
 - Changed: the website now adds member logins only. A member uses the tools and sees only their own work (the 1.3.11 private Libraries). An admin login can be made only on the host computer, and a new host command, make-member, takes admin away from a login; the last admin always stays. (S-145)
 - Changed: the Team card no longer offers an Admin choice and says who sees what. (S-145)
+- Fixed: a script could be listed under debris from its title page, such as '4"(3' (Jon's Library, 25 Nov). A title must now be mostly words; otherwise the file's name is used, and titles already saved that way are put right on start. (S-146)
+- Changed: lines the budget can't price (rights, producers, director, casting and the rest) now have their Amount box right in All lines as well as in Lines to price, with Update the budget under the table; the two boxes stay in step. (S-147)
+- Changed: when Gemma isn't ready on the host, the AI brain card says how to switch to Claude, ChatGPT or Gemini. (S-147)
 
 ## 1.3.11 (28 Nov 2026), everyone's work is private on the web
 Tim, 28 Nov: "Anyone who logs in to web Saracen can see Jon or my full files and history and films. User permissions need to be set."

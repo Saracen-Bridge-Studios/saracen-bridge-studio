@@ -466,7 +466,7 @@ def _budget(breakdown: dict, board: list[dict], dood: list[dict], card: Card, fa
                              ("1301", "director", "Director"), ("1420", "casting", "Casting director")):
         v = _f(fees.get(key))
         lines.append(_line(code, label, v, status="input" if v is not None else "unknown", basis="producer input",
-                           note="" if v is not None else "Enter the agreed or proposed fee."))
+                           note="" if v is not None else "Enter the agreed or proposed fee in its Amount box."))
     # ---- cast: day-out-of-days x fee
     cast_in = inputs.get("cast") or {}
     from .casting import roles as _roles            # size of part, as Casting Director reads it

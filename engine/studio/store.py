@@ -175,9 +175,16 @@ def index_run(rec: dict) -> None:
 def _clean_titles(con: sqlite3.Connection):
     """Once per start: titles saved before the title fix (13 Oct) get the cleaned form, in the index, the queue and the
     run's own record, so the Library shows "SNOWSTORM", not "S N O W S T O R M"."""
-    from .script import clean_title
+    from .script import clean_title, looks_like_title, title_from_filename
     for tool, rid, title in con.execute("SELECT tool, id, title FROM runs").fetchall():
         new = clean_title(title)
+        if not looks_like_title(new):                     # 1.3.12: debris such as '4"(3' gives way to the file's name
+            try:
+                rec = json.loads((home() / "runs" / _slug(tool) / _id(rid) / "run.json").read_text(encoding="utf-8"))
+                stem = Path(str(rec.get("inputs", {}).get("file") or "")).stem
+                new = title_from_filename(stem) if stem else new
+            except (OSError, ValueError):
+                pass
         if not new or new == title:
             continue
         con.execute("UPDATE runs SET title = ? WHERE tool = ? AND id = ?", (new, tool, rid))

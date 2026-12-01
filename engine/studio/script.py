@@ -201,7 +201,8 @@ def parse(filename: str, data: bytes) -> dict:
         res = parse_pdf(data, filename)
     else:
         res = parse_fountain(_text(data))
-    res["title"] = clean_title(re.sub(r"^\s*title\s*:\s*", "", res["title"] or "", flags=re.I)) or title_from_filename(Path(filename).stem)
+    t = clean_title(re.sub(r"^\s*title\s*:\s*", "", res["title"] or "", flags=re.I))
+    res["title"] = t if looks_like_title(t) else title_from_filename(Path(filename).stem)
     res["parser"] = PARSER_VERSION
     return res
 
@@ -230,13 +231,21 @@ def _pick_title(lines: list[str]) -> str:
         if CREDIT.match(t):
             after_credit = True
             continue
-        if NOT_TITLE.search(t) or len(t) > 70:
+        if NOT_TITLE.search(t) or len(t) > 70 or not looks_like_title(t):
             continue
         if after_credit:
             after_credit = False                           # the credited person's name
             continue
         return t
     return ""
+
+
+def looks_like_title(t: str) -> bool:
+    """A title is mostly words (1.3.12; Jon's Library, 25 Nov: a script listed as '4"(3', page-number debris from its
+    title page). At least two letters, and letters are at least half of what isn't a space."""
+    t = (t or "").strip()
+    letters = sum(ch.isalpha() for ch in t)
+    return letters >= 2 and letters * 2 >= len(t.replace(" ", ""))
 
 
 def title_from_filename(stem: str) -> str:

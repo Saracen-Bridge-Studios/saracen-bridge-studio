@@ -1652,19 +1652,28 @@ async function budgetPanel(box) {
     const castNames = new Set(res.dood.map(c => c.name));
     const isAllowance = l => l.status === "allowance";     /* 1.1.6: a planning figure from the card, kept out of the priced total */
     const toPrice = base.lines.filter(l => l.status === "unknown" || isAllowance(l) || state.overrides[lineKey(l)] !== undefined || (l.account === "1401" && state.cast[l.description]));
-    const priceRow = l => {
+    const twins = {};                                      /* 1.3.12: a line can be priced in either tab; both boxes stay in step */
+    const priceInputs = l => {
       const isCast = l.account === "1401" && castNames.has(l.description);
       const prev = isCast ? (state.cast[l.description] || {}) : { amount: state.overrides[lineKey(l)] };
       const amt = el("input", { type: "number", min: 0, step: "any", value: prev.amount ?? "", placeholder: isAllowance(l) && l.amount !== null ? `Allowance ${fmt(l.amount)}` : "Amount", "aria-label": `Amount for ${l.description}`, style: "width:150px" });
       const basis = isCast ? el("select", { "aria-label": `Basis for ${l.description}` }, [["flat", "Total fee"], ["day", "Per day"], ["week", "Per week"]].map(([v, t]) => el("option", { value: v, selected: v === (prev.basis || "flat") }, t))) : null;
+      const k = lineKey(l), mine = { amt, basis };
+      (twins[k] = twins[k] || []).push(mine);
       const save = () => {
         if (isCast) { if (amt.value === "") delete state.cast[l.description]; else state.cast[l.description] = { amount: Number(amt.value), basis: basis.value }; }
-        else if (amt.value === "") delete state.overrides[lineKey(l)]; else state.overrides[lineKey(l)] = Number(amt.value);
+        else if (amt.value === "") delete state.overrides[k]; else state.overrides[k] = Number(amt.value);
+        twins[k].forEach(t => { if (t !== mine) { t.amt.value = amt.value; if (t.basis && basis) t.basis.value = basis.value; } });
       };
       amt.addEventListener("change", save); basis && basis.addEventListener("change", save);
-      return el("tr", {}, el("td", { class: "mono small" }, l.account), el("td", {}, el("b", {}, l.description), el("div", { class: "small muted" }, l.category_name)),
-        el("td", { class: "small muted" }, isCast ? `${plural(l.qty, "day")} worked` : (l.note || ""), isAllowance(l) ? el("div", {}, l.basis) : null), el("td", {}, el("div", { class: "row", style: "gap:8px;flex-wrap:nowrap" }, amt, basis)));
+      return el("div", { class: "row", style: "gap:8px;flex-wrap:nowrap" }, amt, basis);
     };
+    const priceRow = l => {
+      const isCast = l.account === "1401" && castNames.has(l.description);
+      return el("tr", {}, el("td", { class: "mono small" }, l.account), el("td", {}, el("b", {}, l.description), el("div", { class: "small muted" }, l.category_name)),
+        el("td", { class: "small muted" }, isCast ? `${plural(l.qty, "day")} worked` : (l.note || ""), isAllowance(l) ? el("div", {}, l.basis) : null), el("td", {}, priceInputs(l)));
+    };
+    const priceable = new Set(toPrice.map(lineKey));
     const catRows = base.categories.map(c => el("tr", {}, el("td", { class: "mono small" }, c.category), el("td", {}, c.name, el("div", { class: "small muted" }, c.phase)),
       ["lean", "base", "conservative"].map(s => el("td", { class: "num" }, fmt((b[s].categories.find(x => x.category === c.category) || {}).known || 0))),
       el("td", { class: "num" }, c.unknown ? el("span", { class: "pill PRELIMINARY" }, c.unknown) : "")));
@@ -1690,8 +1699,9 @@ async function budgetPanel(box) {
       ["All lines (base)", d => d.append(el("div", { class: "card flush" }, table(["Account", "Line", "#Qty", "Unit", "#Rate", "#Amount", "Status", "Basis"],
         base.lines.map(l => el("tr", {}, el("td", { class: "mono small" }, l.account), el("td", {}, l.description, el("div", { class: "small muted" }, l.category_name)),
           el("td", { class: "num" }, l.qty === null ? "—" : fmt(l.qty, l.qty % 1 ? 1 : 0)), el("td", { class: "small" }, l.unit || ""), el("td", { class: "num" }, l.rate === null ? "—" : l.rate < 1 ? pct(l.rate) : fmt(l.rate)),
-          el("td", { class: "num" }, el("b", {}, fmt(l.amount))), el("td", {}, el("span", { class: "pill " + BSTATUS[l.status][0] }, BSTATUS[l.status][1])),
-          el("td", { class: "small muted" }, [l.basis, l.note].filter(Boolean).join(" · "))))))), true],
+          el("td", { class: "num" }, priceable.has(lineKey(l)) ? priceInputs(l) : el("b", {}, fmt(l.amount))), el("td", {}, el("span", { class: "pill " + BSTATUS[l.status][0] }, BSTATUS[l.status][1])),
+          el("td", { class: "small muted" }, [l.basis, l.note].filter(Boolean).join(" · ")))))),
+        toPrice.length ? el("div", { class: "row", style: "margin-top:14px" }, el("button", { type: "button", class: "btn primary", onclick: ev => go(ev.currentTarget) }, icon("sparkle"), "Update the budget")) : null), true],
       [`Stripboard (${res.schedule.base.shoot_days} days)`, d => d.append(el("div", { class: "card flush" }, table(["#Day", "D/N", "#Pages", "Scenes", "Locations", "#Moves", "Cast"],
         res.stripboard.map(x => el("tr", {}, el("td", { class: "num" }, x.day), el("td", { class: "small" }, x.night ? "Night" : "Day"), el("td", { class: "num" }, x.pages),
           el("td", { class: "small" }, x.scenes.join(", ")), el("td", { class: "small" }, x.locations.join("; ")), el("td", { class: "num" }, x.moves), el("td", { class: "small muted" }, x.cast.join(", ")))))),
@@ -3097,7 +3107,7 @@ async function webSettings() {
     a.ready ? el("div", { class: "kpis", style: "margin-top:6px" },
       el("div", { class: "kpi" }, el("div", { class: "l" }, "In use now"), el("div", { class: "v", style: "font-size:24px" }, a.name)),
       el("div", { class: "kpi" }, el("div", { class: "l" }, "Model"), el("div", { class: "v", style: "font-size:24px" }, a.model)))
-      : el("p", { class: "note PRELIMINARY" }, a.local ? `Gemma isn't ready on the host computer. ${a.reason || ""}` : admin ? "Not set up yet: pick one below, add its key and press OK." : "Not set up yet. An admin chooses the AI brain in Settings."),
+      : el("p", { class: "note PRELIMINARY" }, a.local ? `Gemma isn't ready on the host computer. ${a.reason || ""}${admin ? " To use a cloud AI instead, pick Claude, ChatGPT or Gemini below and press its OK button." : " An admin can switch to a cloud AI in Settings."}` : admin ? "Not set up yet: pick one below, add its key and press OK." : "Not set up yet. An admin chooses the AI brain in Settings."),
     el("p", { class: "muted small", style: "margin:14px 0 0" }, a.local ? "What you send the AI (a script, a question, a page) stays on the host computer. Calculation tools never use the AI."
       : a.provider === "anthropic"
       ? "What you send the AI (a script, a question, a page) goes to Anthropic through the company account. Anthropic doesn't keep API prompts and answers by default, except on Fable and Mythos models (30 days), and doesn't train on them without permission. Calculation tools never use the AI."

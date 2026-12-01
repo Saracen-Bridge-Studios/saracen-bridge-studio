@@ -216,3 +216,17 @@ def test_only_the_host_makes_admins(client, tmp_path, capsys):
     amy = TestClient(app)
     signin(amy, "amy@example.com", pw)
     assert amy.post("/api/web/users", json={"email": "x@example.com", "name": "X"}).status_code == 403
+
+
+def test_debris_is_never_a_scripts_title(tmp_path, monkeypatch):
+    """1.3.12 (Jon's Library, 25 Nov): a script listed as '4"(3'. A title-page line that is mostly digits and marks
+    isn't taken as the title; the file's name is used, and titles already saved like that are put right on start."""
+    from studio import script
+    assert not script.looks_like_title('4"(3') and not script.looks_like_title("12") and script.looks_like_title("1917 Redux")
+    assert script.looks_like_title("SNOWSTORM") and script.looks_like_title("M*A*S*H")
+    assert script._pick_title(['4"(3', "", "THE LONG ROAD", "Written by", "A. Writer"]) == "THE LONG ROAD"
+    monkeypatch.setenv("STUDIO_HOME", str(tmp_path / "home"))
+    rec = store.save_run("schedule", '4"(3', {"file": "Known Associate - FINAL 04.26.26.pdf"}, {}, summary={"scene_count": 109})
+    con = store._index(); store._clean_titles(con); con.close()
+    assert [r["title"] for r in store.list_runs("schedule")["runs"]] == ["Known Associate"]
+    assert json.loads((store.home() / "runs" / "schedule" / rec["id"] / "run.json").read_text())["title"] == "Known Associate"
