@@ -194,3 +194,25 @@ def test_the_web_setup_kit_matches_its_cloud_init():
     setup = (here / "setup.sh").read_text()
     assert "STUDIO_WEB=1" in setup and "127.0.0.1:$PORT" in setup and "8799" not in setup.replace("Never port 8799", "")
     assert "STUDIO_AI_KEY=" not in (here / "cloud-init.yaml").read_text().split("write_files:")[1].split("/root/saracen-web-setup.sh")[0]
+
+
+def test_only_the_host_makes_admins(client, tmp_path, capsys):
+    """1.3.12 (Tim, 30 Nov: "no one but Jon and I should have admin access"): the website adds members only; an admin
+    login is made, or taken away, on the host computer's command line."""
+    web.add_user("jon@saracenbridge.com", "Jon", "admin", "correct horse battery")
+    signin(client)
+    r = client.post("/api/web/users", json={"email": "eve@example.com", "name": "Eve", "role": "admin"})
+    assert r.status_code == 403 and "host computer" in r.json()["detail"]
+    assert "eve@example.com" not in web.users()
+    pw = client.post("/api/web/users", json={"email": "amy@example.com", "name": "Amy"}).json()["password"]
+    assert web.users()["amy@example.com"]["role"] == "member"
+    web.add_user("rob@example.com", "Rob", "admin", "correct horse battery")       # made an admin by mistake
+    assert web.main(["make-member", "rob@example.com"]) == 0 and "member" in capsys.readouterr().out
+    assert web.users()["rob@example.com"]["role"] == "member"
+    assert web.main(["make-member", "jon@saracenbridge.com"]) == 1                  # the last admin stays
+    assert web.users()["jon@saracenbridge.com"]["role"] == "admin"
+    from fastapi.testclient import TestClient
+    from studio.server import app
+    amy = TestClient(app)
+    signin(amy, "amy@example.com", pw)
+    assert amy.post("/api/web/users", json={"email": "x@example.com", "name": "X"}).status_code == 403

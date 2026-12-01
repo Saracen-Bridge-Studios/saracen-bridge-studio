@@ -3130,7 +3130,6 @@ async function webSettings() {
   if (admin) {
     const list = el("div", {}), out = el("div", {});
     const email = el("input", { type: "text", placeholder: "name@company.com", inputmode: "email" }), name = el("input", { type: "text", placeholder: "Their name" });
-    const role = el("select", {}, el("option", { value: "member" }, "Member"), el("option", { value: "admin" }, "Admin"));
     const pick = el("input", { type: "text", placeholder: "Blank: the Studio makes one", autocomplete: "off", spellcheck: "false" });
     const drawTeam = async () => {
       const r = await api.get("/api/web/users");
@@ -3147,11 +3146,11 @@ async function webSettings() {
             x.email === u.email ? null : el("button", { type: "button", class: "btn quiet sm", onclick: async () => { if (!confirm(`Remove ${x.email}'s login?`)) return; try { await api.del(`/api/web/users/${encodeURIComponent(x.email)}`); drawTeam(); } catch (e) { toast("bad", "Couldn't remove it", e.message); } } }, "Remove"))))))));
     };
     cards.push(el("div", { class: "card", style: "margin-top:20px" }, el("h2", {}, icon("users"), "Team"),
-      el("p", { class: "muted small", style: "margin-top:-4px" }, "Everyone who can sign in. Admins add people, reset passwords and import data; members use the tools."),
+      el("p", { class: "muted small", style: "margin-top:-4px" }, "Everyone who can sign in. People you add here are members: they use the tools and see only their own work. Admin logins are made on the host computer only."),
       list,
-      el("div", { class: "row", style: "margin-top:16px" }, el("label", { class: "f" }, "Email", email), el("label", { class: "f" }, "Name", name), el("label", { class: "f" }, "Role", role), el("label", { class: "f" }, "Password (10 or more)", pick),
+      el("div", { class: "row", style: "margin-top:16px" }, el("label", { class: "f" }, "Email", email), el("label", { class: "f" }, "Name", name), el("label", { class: "f" }, "Password (10 or more)", pick),
         el("button", { type: "button", class: "btn primary", onclick: async () => {
-          try { const k = await api.post("/api/web/users", { email: email.value, name: name.value, role: role.value, password: pick.value }); put(out, shown(`Login for ${name.value.trim() || k.email}`, k.password, k.email)); email.value = name.value = pick.value = ""; drawTeam(); }
+          try { const k = await api.post("/api/web/users", { email: email.value, name: name.value, role: "member", password: pick.value }); put(out, shown(`Login for ${name.value.trim() || k.email}`, k.password, k.email)); email.value = name.value = pick.value = ""; drawTeam(); }
           catch (e) { toast("bad", "Couldn't add them", e.message); } } }, "Add person")),
       out));
     drawTeam();

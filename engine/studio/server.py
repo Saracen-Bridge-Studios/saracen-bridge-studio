@@ -23,7 +23,7 @@ from starlette.concurrency import run_in_threadpool
 from . import web
 from . import agents, agreement, assist, bfi, bfiread, brandspot, budget, casting, coverage, estimates, schedreason, sales, fetch, finance, greenlight, incentive, jobs, keys, knowledge, llm, lookbook, lookups, ocr, producerfee, refdata, script, store, termsheet
 
-VERSION = "1.3.11"
+VERSION = "1.3.12"
 UI_DIR = refdata.app_root() / "ui"
 CATALOG = json.loads((refdata.app_root() / "tools" / "catalog.json").read_text(encoding="utf-8"))
 GENRES = json.loads((refdata.app_root() / "tools" / "genres.json").read_text(encoding="utf-8"))   # Tim's list (1.1.2)
@@ -294,7 +294,9 @@ def web_users(request: Request):
 @app.post("/api/web/users")
 def web_add_user(request: Request, body: dict = Body(...)):
     _web_admin(request)
-    pw = _web_call(web.add_user, str(body.get("email", "")), str(body.get("name", "")), str(body.get("role", "member")),
+    if str(body.get("role", "member")) != "member":     # 1.3.12: the website makes member logins only; admins are made on the host
+        raise HTTPException(403, "The website adds members only. Admin logins are made on the host computer.")
+    pw = _web_call(web.add_user, str(body.get("email", "")), str(body.get("name", "")), "member",
                    str(body.get("password") or "").strip() or None)       # 1.3.4: the admin can choose it, or leave it blank
     return {"ok": True, "email": web._norm(str(body.get("email", ""))), "password": pw}
 

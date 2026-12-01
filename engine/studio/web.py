@@ -123,6 +123,20 @@ def remove_user(email: str, by: str) -> None:
     end_sessions(email)
 
 
+def make_member(email: str) -> None:
+    """Take admin away from a login (1.3.12). Only on the host's command line; the last admin stays."""
+    email = _norm(email)
+    with _lock:
+        us = users()
+        if email not in us:
+            raise WebError(404, "No such login.")
+        if us[email].get("role") == "admin" and sum(u.get("role") == "admin" for u in us.values()) == 1:
+            raise WebError(400, "The last admin can't be made a member.")
+        us[email]["role"] = "member"
+        _save(us)
+    end_sessions(email)
+
+
 def set_password(email: str, password: str | None = None) -> str:
     """A new password (random unless given); every session of that person ends."""
     email = _norm(email)
@@ -312,13 +326,16 @@ def import_zip(path: Path) -> dict:
 
 # ---------------------------------------------------------------- the server's own command line
 def main(argv: list[str] | None = None) -> int:
-    """python -m studio.web add-user EMAIL "Name" [--admin]   |   reset EMAIL   |   list"""
+    """python -m studio.web add-user EMAIL "Name" [--admin]   |   make-member EMAIL   |   reset EMAIL   |   list"""
     import sys
     a = list(sys.argv[1:] if argv is None else argv)
     try:
         if a[:1] == ["add-user"] and len(a) >= 3:
             pw = add_user(a[1], a[2], "admin" if "--admin" in a else "member")
             print(f"Login for {_norm(a[1])} ({'admin' if '--admin' in a else 'member'}). Password, shown once: {pw}")
+        elif a[:1] == ["make-member"] and len(a) == 2:
+            make_member(a[1])
+            print(f"{_norm(a[1])} is now a member: they see only their own work and can't run the team.")
         elif a[:1] == ["reset"] and len(a) == 2:
             print(f"New password for {_norm(a[1])}, shown once: {set_password(a[1])}")
         elif a[:1] == ["list"]:
