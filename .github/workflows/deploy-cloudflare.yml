@@ -31,4 +31,6 @@ jobs:
       - run: npx tsc --noEmit
       - name: Make sure the data bucket exists
         run: npx wrangler r2 bucket create saracen-studio-data || echo "Bucket already there."
+        working-directory: .
       - run: npx wrangler deploy
+        working-directory: .

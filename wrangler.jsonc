@@ -1,14 +1,15 @@
-// Saracen Bridge Studio, web version, on Cloudflare Containers (1.3.13). See README.md.
+// Saracen Bridge Studio, web version, on Cloudflare Containers (1.3.13). See packaging/cloudflare/README.md.
+// At the repository root so Cloudflare's Workers Builds finds it with its default settings.
 {
   "name": "saracen-studio",
-  "main": "src/index.ts",
+  "main": "packaging/cloudflare/src/index.ts",
   "compatibility_date": "2026-12-01",
   "observability": { "enabled": true },
   "containers": [
     {
       "class_name": "Studio",
       "scheduling_policy": "durable_object",
-      "images": { "base": { "dockerfile": "./Dockerfile", "build_context": "../.." } }
+      "images": { "base": { "dockerfile": "./packaging/cloudflare/Dockerfile", "build_context": "." } }
     }
   ],
   "durable_objects": { "bindings": [{ "name": "STUDIO", "class_name": "Studio" }] },
