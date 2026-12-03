@@ -4,6 +4,12 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 1.3.13 (3 Dec 2026), the web Studio on Cloudflare Containers
+Tim, 3 Dec: "we need to get the containers working".
+- New: packaging/cloudflare runs the web Studio in a Cloudflare Container behind a small Worker, so the laptop no longer has to host it. The data folder lives in an R2 bucket: brought down at start, copied back every two minutes and at stop (databases through SQLite's own backup), and the laptop's data comes across from one zip on first start. A manual GitHub workflow builds and deploys it. (S-148)
+- Changed: in a container, sign-ins are kept on disk as hashes of the cookie ids, so people stay signed in when the container sleeps; the web host can listen on all addresses when STUDIO_BIND says so, with Cloudflare in front. (S-148)
+- Tested: the container image built and ran here; a login and a script survived the container being replaced, the same cookie stayed signed in, and a seed zip unpacked on first start. 356 tests pass.
+
 ## 1.3.12 (30 Nov 2026), only Tim and Jon are admins, and Jon's other fixes
 Tim, 30 Nov, passing on Jon: anyone who signs up can see Jon's private films and quotes; "no one but Jon and I should have admin access".
 - Changed: the website now adds member logins only. A member uses the tools and sees only their own work (the 1.3.11 private Libraries). An admin login can be made only on the host computer, and a new host command, make-member, takes admin away from a login; the last admin always stays. (S-145)

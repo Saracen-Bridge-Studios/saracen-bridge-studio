@@ -44,7 +44,10 @@ MAX_IMPORT_BYTES = int(os.environ.get("STUDIO_WEB_MAX_IMPORT_GB", "20")) * 1024 
 ROLES = ("admin", "member")
 
 _lock = threading.Lock()
-_sessions: dict[str, dict] = {}
+_sessions: dict[str, dict] = {}        # keyed by the SHA-256 of the cookie's id, never the id itself
+_sessions_loaded = False
+_sessions_saved = 0.0
+SESSIONS_FILE = "web_sessions.json"
 _fails: dict[str, list[float]] = {}
 
 
@@ -183,8 +186,46 @@ def login(email: str, password: str, ip: str = "") -> tuple[str, dict]:
     sid = secrets.token_urlsafe(32)                                   # 256 bits; a new id at every sign-in
     with _lock:
         _fails.pop("e:" + email, None)
-        _sessions[sid] = {"email": email, "created": now, "seen": now}
+        _load_sessions()
+        _sessions[_skey(sid)] = {"email": email, "created": now, "seen": now}
+        _save_sessions(force=True)
     return sid, public(email, users()[email])
+
+
+def _skey(sid: str) -> str:
+    return hashlib.sha256(sid.encode()).hexdigest()
+
+
+def _cloud() -> bool:
+    return os.environ.get("STUDIO_CLOUD") == "1"
+
+
+def _load_sessions() -> None:
+    """In a Cloudflare container (1.3.13) the Studio sleeps when no one is using it; sign-ins are kept on disk (as
+    hashes of the cookie ids) so people stay signed in across a sleep. Elsewhere they live in memory only."""
+    global _sessions_loaded
+    if _sessions_loaded or not _cloud():
+        _sessions_loaded = True
+        return
+    _sessions_loaded = True
+    try:
+        _sessions.update(json.loads((store.base() / SESSIONS_FILE).read_text(encoding="utf-8")))
+    except (OSError, ValueError):
+        pass
+
+
+def _save_sessions(force: bool = False) -> None:
+    global _sessions_saved
+    if not _cloud() or (not force and time.time() - _sessions_saved < 60):
+        return
+    _sessions_saved = time.time()
+    now = time.time()
+    keep = {k: v for k, v in _sessions.items() if now - v["seen"] <= IDLE_S and now - v["created"] <= ABSOLUTE_S}
+    f = store.base() / SESSIONS_FILE
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text(json.dumps(keep), encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, f)
 
 
 def session(sid: str | None) -> dict | None:
@@ -192,12 +233,15 @@ def session(sid: str | None) -> dict | None:
         return None
     now = time.time()
     with _lock:
-        s = _sessions.get(sid)
+        _load_sessions()
+        k = _skey(sid)
+        s = _sessions.get(k)
         if not s or now - s["seen"] > IDLE_S or now - s["created"] > ABSOLUTE_S:
-            _sessions.pop(sid, None)
+            _sessions.pop(k, None)
             return None
         s["seen"] = now
         email = s["email"]
+        _save_sessions()
     u = users().get(email)
     if not u:                                                         # removed while signed in
         logout(sid)
@@ -207,13 +251,17 @@ def session(sid: str | None) -> dict | None:
 
 def logout(sid: str | None) -> None:
     with _lock:
-        _sessions.pop(sid or "", None)
+        _load_sessions()
+        _sessions.pop(_skey(sid or ""), None)
+        _save_sessions(force=True)
 
 
 def end_sessions(email: str) -> None:
     with _lock:
-        for sid in [k for k, v in _sessions.items() if v["email"] == email]:
-            del _sessions[sid]
+        _load_sessions()
+        for k in [k for k, v in _sessions.items() if v["email"] == email]:
+            del _sessions[k]
+        _save_sessions(force=True)
 
 
 def same_site(headers) -> bool:

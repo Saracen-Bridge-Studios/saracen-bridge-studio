@@ -14,3 +14,5 @@ ios/.swiftpm/
 ios/App/*.xcodeproj/
 !packaging/shell/dist/
 !packaging/shell/dist/index.html
+packaging/cloudflare/node_modules/
+packaging/cloudflare/.wrangler/

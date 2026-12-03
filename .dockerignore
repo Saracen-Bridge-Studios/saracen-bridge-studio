@@ -1,0 +1,13 @@
+.git
+build
+dist
+ios
+tests
+__pycache__
+**/__pycache__
+packaging/cloudflare/node_modules
+packaging/llm
+packaging/ocr
+packaging/redist
+packaging/livekit
+*.exe

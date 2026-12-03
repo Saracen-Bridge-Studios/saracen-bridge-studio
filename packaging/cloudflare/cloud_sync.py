@@ -1,0 +1,174 @@
+"""Keeps the web Studio's data in an R2 bucket (1.3.13).
+
+A Cloudflare container's disk is wiped whenever it goes to sleep, so the data folder (STUDIO_HOME) is copied to R2:
+
+    restore        bring the folder down from R2 before the Studio starts; if the bucket is empty and holds
+                   seed/SaracenStudioWeb.zip (the laptop's web data folder, zipped), unpack that instead
+    push           copy the folder up now: files with rclone, each SQLite database through SQLite's own backup, so
+                   a copy taken while the Studio is writing is still a whole, consistent database
+    watch PID      push every SYNC_SECONDS (120) while the Studio (PID) runs
+
+R2 is reached with rclone. Its settings come from the container's environment:
+    R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY   (from the Worker's secrets)
+For a test without R2, set RCLONE_CONFIG_R2_TYPE=local and R2_BUCKET to a folder.
+"""
+from __future__ import annotations
+
+import os
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+from pathlib import Path
+
+HOME = Path(os.environ.get("STUDIO_HOME", "/data/studio"))
+BUCKET = os.environ.get("R2_BUCKET", "")
+PREFIX = "studio"
+DB_SUFFIXES = (".db", ".sqlite", ".sqlite3")
+SKIP = ("*-wal", "*-shm", "*-journal", "*.tmp", "llm/**", "_nobody/**")
+
+
+def log(msg: str) -> None:
+    print(f"[cloud_sync] {msg}", flush=True)
+
+
+def _env() -> dict:
+    e = dict(os.environ)
+    if e.get("RCLONE_CONFIG_R2_TYPE", "s3") == "s3":
+        e.update({
+            "RCLONE_CONFIG_R2_TYPE": "s3",
+            "RCLONE_CONFIG_R2_PROVIDER": "Cloudflare",
+            "RCLONE_CONFIG_R2_ACCESS_KEY_ID": e.get("R2_ACCESS_KEY_ID", ""),
+            "RCLONE_CONFIG_R2_SECRET_ACCESS_KEY": e.get("R2_SECRET_ACCESS_KEY", ""),
+            "RCLONE_CONFIG_R2_ENDPOINT": f"https://{e.get('R2_ACCOUNT_ID', '')}.r2.cloudflarestorage.com",
+            "RCLONE_CONFIG_R2_NO_CHECK_BUCKET": "true",
+        })
+    return e
+
+
+def configured() -> bool:
+    e = os.environ
+    if e.get("RCLONE_CONFIG_R2_TYPE") == "local":
+        return bool(BUCKET)
+    return all(e.get(k) for k in ("R2_ACCOUNT_ID", "R2_BUCKET", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY"))
+
+
+def rclone(*args: str, check: bool = True) -> subprocess.CompletedProcess:
+    r = subprocess.run(["rclone", *args, "--config", "/dev/null"], env=_env(), capture_output=True, text=True)
+    if check and r.returncode:
+        raise RuntimeError(f"rclone {args[0]} failed: {r.stderr.strip()[-400:]}")
+    return r
+
+
+def remote(path: str = "") -> str:
+    return f"r2:{BUCKET}/{PREFIX}" + (f"/{path}" if path else "")
+
+
+def _excludes() -> list[str]:
+    out = []
+    for pat in SKIP:
+        out += ["--exclude", pat]
+    for suf in DB_SUFFIXES:
+        out += ["--exclude", f"*{suf}"]
+    return out
+
+
+def restore() -> None:
+    HOME.mkdir(parents=True, exist_ok=True)
+    if not configured():
+        log("R2 is not set up: the Studio starts with an empty folder and nothing is kept when it sleeps.")
+        return
+    listing = rclone("lsf", remote(), "--max-depth", "1", check=False)
+    if listing.returncode == 0 and listing.stdout.strip():
+        rclone("copy", remote(), str(HOME), "--transfers", "16")
+        log(f"restored {sum(1 for _ in HOME.rglob('*'))} items from R2")
+        return
+    seed = rclone("lsf", f"r2:{BUCKET}/seed/SaracenStudioWeb.zip", check=False)
+    if seed.returncode == 0 and seed.stdout.strip():
+        with tempfile.TemporaryDirectory() as t:
+            rclone("copy", f"r2:{BUCKET}/seed/SaracenStudioWeb.zip", t)
+            with zipfile.ZipFile(Path(t) / "SaracenStudioWeb.zip") as z:
+                root = _zip_root(z)
+                for m in z.infolist():
+                    name = m.filename[len(root):] if root and m.filename.startswith(root) else m.filename
+                    if not name or name.endswith("/"):
+                        continue
+                    dest = (HOME / name).resolve()
+                    if HOME.resolve() not in dest.parents:          # never write outside the data folder
+                        continue
+                    dest.parent.mkdir(parents=True, exist_ok=True)
+                    with z.open(m) as src, open(dest, "wb") as out:
+                        shutil.copyfileobj(src, out)
+        log("first start: unpacked the laptop's web data from seed/SaracenStudioWeb.zip")
+        push()
+        return
+    log("first start: R2 is empty, the Studio starts fresh")
+
+
+def _zip_root(z: zipfile.ZipFile) -> str:
+    """'SaracenStudioWeb/' when the zip holds the folder itself rather than its contents."""
+    names = [n for n in z.namelist() if n.strip("/")]
+    tops = {n.split("/", 1)[0] for n in names}
+    if len(tops) == 1 and all("/" in n for n in names):
+        return next(iter(tops)) + "/"
+    return ""
+
+
+def push() -> None:
+    if not configured() or not HOME.exists():
+        return
+    rclone("sync", str(HOME), remote(), *_excludes(), "--transfers", "16")
+    with tempfile.TemporaryDirectory() as t:
+        n = 0
+        for db in HOME.rglob("*"):
+            if db.suffix.lower() not in DB_SUFFIXES or not db.is_file():
+                continue
+            rel = db.relative_to(HOME)
+            if rel.parts and rel.parts[0] in ("llm", "_nobody"):
+                continue
+            out = Path(t) / rel
+            out.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                src = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=30)
+                dst = sqlite3.connect(out)
+                src.backup(dst)
+                dst.close(); src.close()
+                n += 1
+            except sqlite3.Error as e:
+                log(f"skipped {rel} this round: {e}")
+        if n:
+            rclone("copy", t, remote(), "--transfers", "16")
+        gone = rclone("lsf", remote(), "-R", "--files-only", check=False).stdout.split()
+        stale = [p for p in gone if p.lower().endswith(DB_SUFFIXES) and not (HOME / p).exists()]
+        for p in stale:                                    # a database deleted in the Studio goes from R2 too
+            rclone("deletefile", remote(p), check=False)
+    log(f"pushed to R2 ({n} databases)")
+
+
+def watch(pid: int) -> None:
+    every = int(os.environ.get("SYNC_SECONDS", "120"))
+    while True:
+        time.sleep(every)
+        try:
+            os.kill(pid, 0)
+        except OSError:
+            return
+        try:
+            push()
+        except Exception as e:  # noqa: BLE001
+            log(f"push failed, trying again next round: {e}")
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if cmd == "restore":
+        restore()
+    elif cmd == "push":
+        push()
+    elif cmd == "watch" and len(sys.argv) == 3:
+        watch(int(sys.argv[2]))
+    else:
+        sys.exit(__doc__)

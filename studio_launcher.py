@@ -135,6 +135,9 @@ def web_setup() -> str:
         os.environ["STUDIO_HOME"] = base
     folder = os.environ["STUDIO_HOME"]
     os.makedirs(folder, exist_ok=True)
+    if os.environ.get("STUDIO_CLOUD") == "1":             # 1.3.13, a Cloudflare container: its settings come from Cloudflare's secrets
+        os.environ.setdefault("STUDIO_PUBLIC_URL", "https://studio.twokingdomsentertainment.com")
+        return folder                                    # no company key there: an admin adds one in Settings › AI brain
     f = os.path.join(folder, WEB_SETTINGS)
     if not os.path.exists(f):
         with open(f, "w", encoding="utf-8") as out:
@@ -191,8 +194,9 @@ def web_login(args) -> int:
 def serve(port: int):
     import uvicorn
     from studio.server import app
-    extra = {"proxy_headers": True, "forwarded_allow_ips": "127.0.0.1"} if os.environ.get("STUDIO_WEB") == "1" else {}
-    server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning", **extra))
+    bind = os.environ.get("STUDIO_BIND", "127.0.0.1")     # 1.3.13: a Cloudflare container listens on all its addresses; Cloudflare is in front
+    extra = {"proxy_headers": True, "forwarded_allow_ips": "*" if bind != "127.0.0.1" else "127.0.0.1"} if os.environ.get("STUDIO_WEB") == "1" else {}
+    server = uvicorn.Server(uvicorn.Config(app, host=bind, port=port, log_level="warning", **extra))
     threading.Thread(target=server.run, daemon=True).start()
     for _ in range(300):
         try:
