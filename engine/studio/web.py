@@ -284,6 +284,40 @@ AI_CHOICES = ("local", "anthropic", "openai", "gemini")
 MY_AI = "my_ai.json"
 
 
+# 1.3.15 (Tim, 3 Dec: "jon and i have admin meaning we see everything including everyones projects that will always
+# stay that way"): an admin can look at any person's Library. Which one is carried in its own cookie, so pictures, films
+# and downloads follow it too. Members never can; a member's cookie is ignored. Looking is look-only (see server.py).
+VIEW_COOKIE = "sb_view"
+
+
+def people() -> list[dict]:
+    """Everyone whose work is on this Studio: each sign-in, and anyone whose sign-in was removed but whose Library is
+    still here (marked removed), so an admin can still see that work."""
+    us = users()
+    out = {e: {**public(e, u), "removed": False} for e, u in us.items()}
+    root = store.base() / "users"
+    if root.is_dir():
+        for d in sorted(root.iterdir()):
+            f = d / "owner.json"
+            try:
+                e = _norm(json.loads(f.read_text(encoding="utf-8")).get("email", "")) if f.is_file() else ""
+            except (OSError, ValueError):
+                e = ""
+            if e and e not in out and store.user_folder_name(e) == d.name:
+                out[e] = {"email": e, "name": "", "role": "member", "created": "", "removed": True}
+    return [out[e] for e in sorted(out)]
+
+
+def view_target(user: dict | None, wanted: str | None) -> str:
+    """Whose Library an admin is looking at: another person's email, or "" for their own."""
+    if not user or user.get("role") != "admin":
+        return ""
+    e = _norm(wanted or "")
+    if not e or e == user.get("email"):
+        return ""
+    return e if any(p["email"] == e for p in people()) else ""
+
+
 def is_member() -> bool:
     """1.3.14 (Tim, 3 Dec: "only jon and i can use the open api ... they need to use their own"): on the web, a member's
     AI work runs on their own key, never the company's. Admins (Tim and Jon) use the company account."""

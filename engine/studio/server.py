@@ -23,7 +23,7 @@ from starlette.concurrency import run_in_threadpool
 from . import web
 from . import agents, agreement, assist, bfi, bfiread, brandspot, budget, casting, coverage, estimates, schedreason, sales, fetch, finance, greenlight, incentive, jobs, keys, knowledge, llm, lookbook, lookups, ocr, producerfee, refdata, script, store, termsheet
 
-VERSION = "1.3.14"
+VERSION = "1.3.15"
 UI_DIR = refdata.app_root() / "ui"
 CATALOG = json.loads((refdata.app_root() / "tools" / "catalog.json").read_text(encoding="utf-8"))
 GENRES = json.loads((refdata.app_root() / "tools" / "genres.json").read_text(encoding="utf-8"))   # Tim's list (1.1.2)
@@ -77,7 +77,15 @@ async def _web_gate(request, call_next):
     if path.startswith(_WEB_DESKTOP_ONLY):
         return JSONResponse(status_code=403, content={"detail": "That's part of the desktop Studio, not the web version."})
     request.state.user = user
-    with store.as_user(user.get("email", "")):        # 1.3.11: this person's own Library, and only theirs
+    # 1.3.15: an admin looking at someone else's Library. Their own sign-in, AI brain and team settings (/api/web/) stay
+    # theirs; everything else reads that person's Library. Look-only: nothing is run, changed or removed in it, so no
+    # one's work is touched and a member's own AI key is never spent by someone else.
+    viewing = "" if path.startswith("/api/web/") else web.view_target(user, request.cookies.get(web.VIEW_COOKIE))
+    if viewing and request.method not in ("GET", "HEAD", "OPTIONS") and path != "/api/heartbeat":
+        return JSONResponse(status_code=403, content={"detail": f"You're looking at {viewing}'s Library, which is look-only. "
+                                                                "Switch back to your own Library to run or change anything.", "viewing": viewing})
+    request.state.viewing = viewing
+    with store.as_user(viewing or user.get("email", "")):  # 1.3.11: this person's own Library, and only theirs
         return await call_next(request)
 
 
@@ -151,6 +159,7 @@ def web_login(request: Request, response: Response, body: dict = Body(...)):
 def web_logout(request: Request, response: Response):
     web.logout(request.cookies.get(web.COOKIE))
     response.delete_cookie(web.COOKIE, path="/")
+    response.delete_cookie(web.VIEW_COOKIE, path="/")
     return {"ok": True}
 
 
@@ -158,6 +167,39 @@ def web_logout(request: Request, response: Response):
 def web_me(request: Request):
     if not web.ENABLED:
         return {"web": False}
+    return {**_web_me(request), "viewing": _web_viewing(request)}
+
+
+def _web_viewing(request: Request) -> dict | None:
+    e = web.view_target(_web_user(request), request.cookies.get(web.VIEW_COOKIE))
+    if not e:
+        return None
+    p = next((x for x in web.people() if x["email"] == e), {})
+    return {"email": e, "name": p.get("name", ""), "removed": bool(p.get("removed"))}
+
+
+@app.get("/api/web/people")
+def web_people(request: Request):
+    """Admin (1.3.15): everyone whose Library is on this Studio, to look at."""
+    u = _web_admin(request)
+    return {"me": u["email"], "people": web.people()}
+
+
+@app.post("/api/web/view")
+def web_view(request: Request, response: Response, body: dict = Body(default={})):
+    """Admin (1.3.15): look at someone's Library, or {"email": ""} for your own again."""
+    u = _web_admin(request)
+    e = web._norm(str((body or {}).get("email", "")))
+    if not e or e == u["email"]:
+        response.delete_cookie(web.VIEW_COOKIE, path="/")
+        return {"ok": True, "viewing": None}
+    if not any(p["email"] == e for p in web.people()):
+        raise HTTPException(404, "There's no one with that email on this Studio.")
+    response.set_cookie(web.VIEW_COOKIE, e, httponly=True, samesite="strict", path="/", secure=request.url.scheme == "https")
+    return {"ok": True, "viewing": e}
+
+
+def _web_me(request: Request) -> dict:
     pub = os.environ.get("STUDIO_PUBLIC_URL", "").strip().rstrip("/")
     if web.local_ai():                                    # the host computer's own Gemma (1.3.3)
         st = llm.status(store.load_settings())

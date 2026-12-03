@@ -835,6 +835,7 @@ async function route() {
   const h = location.hash || "#/";
   buildNav(h.startsWith("#/run/") || h.startsWith("#/library") || h.startsWith("#/work") || h.startsWith("#/removed") ? "#/library" : h.startsWith("#/room") ? "#/room" : h);
   engineChip();
+  viewBand();
   const [, kind, a, b] = h.split("/");
   const page = app(); page.classList.remove("page-enter"); void page.offsetWidth; page.classList.add("page-enter");
   if (COACH.started) coachRoute();
@@ -2946,6 +2947,37 @@ async function runView(toolId, id) {
       el("div", { class: "card flush" }, el("h2", { style: "padding:20px 20px 0" }, "Cast by dialogue"), table(["Character", "#Lines", "#Scenes", "#1st"], b.cast.map(c => el("tr", {}, el("td", {}, el("b", {}, c.name)), el("td", { class: "num" }, c.dialogue_blocks), el("td", { class: "num" }, c.scene_count), el("td", { class: "num" }, c.first_scene))))),
       el("div", { class: "card flush" }, el("h2", { style: "padding:20px 20px 0" }, "Scenes"), table(["#", "Location", "I/E", "Time", "Characters"], b.scenes.map(s => el("tr", {}, el("td", { class: "num" }, s.number), el("td", {}, s.location || s.heading), el("td", { class: "mono small" }, s.int_ext), el("td", { class: "mono small" }, s.time_of_day), el("td", { class: "small muted" }, s.characters.join(", "))))))));
 }
+/* 1.3.15 (Tim, 3 Dec: "jon and i have admin meaning we see everything including everyones projects"): an admin can
+   look at anyone's Library. While looking, a band on every page says whose it is; it's look-only. */
+const personName = p => p ? (p.name || p.email) + (p.removed ? " (sign-in removed)" : "") : "";
+async function viewAs(email) {
+  try {
+    await api.post("/api/web/view", { email: email || "" });
+    WEB = await api.get("/api/web/me").catch(() => WEB);
+    toast("ok", WEB.viewing ? `Looking at ${personName(WEB.viewing)}'s Library` : "Back to your own Library", WEB.viewing ? "Look-only: nothing can be run or changed in it." : "");
+    location.hash = "#/library"; route();
+  } catch (e) { toast("bad", "Couldn't switch Library", e.message); }
+}
+function viewBand() {
+  let b = document.getElementById("view-band");
+  const v = WEB.web && WEB.viewing;
+  if (!v) { if (b) b.remove(); return; }
+  if (!b) { b = el("div", { id: "view-band", class: "view-band", role: "status" }); const m = document.querySelector(".main"); m.insertBefore(b, m.querySelector("#app")); }
+  put(b, el("span", { class: "ic" }, icon("library")), el("span", { class: "grow" }, "Looking at ", el("b", {}, personName(v)), "'s Library · look-only"),
+    el("button", { type: "button", class: "btn sm", onclick: () => viewAs("") }, "Back to mine"));
+}
+async function whoseLibrary() {
+  if (!WEB.web || (WEB.user || {}).role !== "admin") return null;
+  const r = await api.get("/api/web/people").catch(() => null);
+  if (!r) return null;
+  const cur = (WEB.viewing || {}).email || "";
+  const others = r.people.filter(p => p.email !== r.me);
+  const sel = el("select", { "aria-label": "Whose Library", title: "Admins can look at anyone's Library" },
+    el("option", { value: "", selected: !cur }, "My Library"),
+    others.map(p => el("option", { value: p.email, selected: p.email === cur }, personName(p))));
+  sel.addEventListener("change", () => viewAs(sel.value));
+  return sel;
+}
 async function library(only) {
   topbar(["Studio", "Library"]);
   const q = el("input", { type: "search", placeholder: "Search titles", "aria-label": "Search titles", style: "flex:1;min-width:220px" });
@@ -2956,11 +2988,11 @@ async function library(only) {
     if (reset) { offset = 0; put(list); }
     const r = await api.get(`/api/runs?tool=${tsel.value}&q=${encodeURIComponent(q.value)}&limit=100&offset=${offset}`);
     offset += r.runs.length;
-    head.textContent = r.total ? `${fmt(r.total)} saved ${r.total === 1 ? "item" : "items"}, all stored on this computer.` : (q.value || tsel.value ? "Nothing matches." : "Nothing saved yet. Everything stays on this computer.");
-    if (r.runs.length) list.append(runList(r.runs, { remove: () => load(true) }));
+    head.textContent = r.total ? `${fmt(r.total)} saved ${r.total === 1 ? "item" : "items"}${WEB.web ? "" : ", all stored on this computer"}.` : (q.value || tsel.value ? "Nothing matches." : "Nothing saved yet. Everything stays on this computer.");
+    if (r.runs.length) list.append(runList(r.runs, WEB.web && WEB.viewing ? {} : { remove: () => load(true) }));
     else if (reset) put(list, el("div", { class: "drop", style: "border-style:solid" }, el("div", { class: "art" }, icon("library")), el("div", { class: "big" }, "Nothing here yet"), el("p", {}, "Everything you run in any tool is saved here. Open a tool from Home to start.")));
     shown = r.total;
-    put(tools, r.total ? el("button", { type: "button", class: "btn quiet", title: "Removes everything this list shows. It all goes to Removed items.", onclick: removeShown }, icon("trash"), q.value || tsel.value ? `Remove these ${fmt(r.total)}` : "Remove everything") : null,
+    put(tools, r.total && !(WEB.web && WEB.viewing) ? el("button", { type: "button", class: "btn quiet", title: "Removes everything this list shows. It all goes to Removed items.", onclick: removeShown }, icon("trash"), q.value || tsel.value ? `Remove these ${fmt(r.total)}` : "Remove everything") : null,
       el("a", { class: "btn quiet", href: "#/removed" }, "Removed items"), el("a", { class: "btn quiet", href: "#/work" }, "AI work and its history"));
     put(more, offset < r.total ? el("button", { type: "button", class: "btn", onclick: () => load(false) }, `Show more (${fmt(r.total - offset)} left)`) : null);
   };
@@ -2976,8 +3008,9 @@ async function library(only) {
   };
   q.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(() => load(true), 180); });
   q.addEventListener("keydown", e => { if (e.key === "Enter") { clearTimeout(timer); load(true); } }); tsel.addEventListener("change", () => load(true));
-  put(app(), el("h1", {}, "Everything you've ", el("em", {}, "run")), head,
-    el("div", { class: "row", style: "margin:22px 0 18px" }, q, tsel), list, more, tools);
+  const whose = await whoseLibrary(), v = WEB.web && WEB.viewing;
+  put(app(), v ? el("h1", {}, "Everything ", el("em", {}, personName(v)), " has run") : el("h1", {}, "Everything you've ", el("em", {}, "run")), head,
+    el("div", { class: "row", style: "margin:22px 0 18px" }, whose, q, tsel), list, more, tools);
   await load(true);
 }
 /* Removed items: put one back, or delete for good (the only place the Studio erases saved work) */

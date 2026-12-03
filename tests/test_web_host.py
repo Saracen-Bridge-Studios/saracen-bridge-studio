@@ -338,3 +338,59 @@ def test_only_admins_use_the_company_key_members_bring_their_own(tmp_path, monke
                  lambda: amy.post("/api/ai/download", json={"model": "x"})):
         assert call().status_code == 403
     assert jon.get("/api/cloud").status_code == 403                                 # desktop-only on the web, for everyone
+
+
+def test_admins_see_everyones_projects_members_never_do(tmp_path, monkeypatch):
+    """1.3.15 (Tim, 3 Dec: "jon and i have admin meaning we see everything including everyones projects that will
+    always stay that way"). An admin can look at any person's Library, files included; it's look-only, and their own AI
+    settings stay theirs. A member can't look at anyone else's, whatever cookie they send."""
+    from studio import jobs, store, web
+    monkeypatch.setenv("STUDIO_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("STUDIO_WEB", "1")
+    monkeypatch.setattr(web, "ENABLED", True)
+    monkeypatch.setattr(web, "SCRYPT", {"n": 2 ** 10, "r": 8, "p": 1, "dklen": 32})
+    monkeypatch.setattr(jobs, "ensure_worker", lambda delay=0: None)
+    web._sessions.clear(); web._fails.clear()
+    from fastapi.testclient import TestClient
+    from studio.server import app
+    web.add_user("tim@example.com", "Tim", "admin", "correct horse battery")
+    web.add_user("amy@example.com", "Amy", "member", "correct horse battery")
+    web.add_user("bob@example.com", "Bob", "member", "correct horse battery")
+    with store.as_user("amy@example.com"):
+        rec = store.save_run("coverage", "AMYS FILM", {"file": "a.txt"}, {"breakdown": {}}, {"a.txt": b"INT. BARN"})
+    with store.as_user("gone@example.com"):                      # a member whose sign-in was later removed
+        store.save_run("coverage", "OLD FILM", {"file": "b.txt"}, {"breakdown": {}}, {"b.txt": b"EXT. SEA"})
+
+    def signed_in(email):
+        c = TestClient(app)
+        assert c.post("/api/web/login", json={"email": email, "password": "correct horse battery"}).status_code == 200
+        return c
+
+    tim, bob = signed_in("tim@example.com"), signed_in("bob@example.com")
+    people = {p["email"]: p for p in tim.get("/api/web/people").json()["people"]}
+    assert set(people) == {"tim@example.com", "amy@example.com", "bob@example.com", "gone@example.com"}
+    assert people["gone@example.com"]["removed"] and not people["amy@example.com"]["removed"]
+    assert tim.get("/api/runs").json()["runs"] == []             # his own, to start with
+
+    assert tim.post("/api/web/view", json={"email": "amy@example.com"}).json()["viewing"] == "amy@example.com"
+    assert tim.get("/api/web/me").json()["viewing"]["name"] == "Amy"
+    assert [r["title"] for r in tim.get("/api/runs").json()["runs"]] == ["AMYS FILM"]
+    assert tim.get(f"/api/runs/coverage/{rec['id']}").status_code == 200
+    assert tim.get(f"/api/runs/coverage/{rec['id']}/files/a.txt").content == b"INT. BARN"
+    r = tim.post("/api/runs/remove", json={"items": [{"tool": "coverage", "id": rec["id"]}]})
+    assert r.status_code == 403 and "look-only" in r.json()["detail"]
+    assert tim.put("/api/settings", json={}).status_code == 403
+    assert tim.post("/api/heartbeat").status_code == 200
+    assert tim.get("/api/web/ai").json()["personal"] is False    # his AI settings are still the company's
+    tim.post("/api/web/view", json={"email": "gone@example.com"})
+    assert [r["title"] for r in tim.get("/api/runs").json()["runs"]] == ["OLD FILM"]
+    assert tim.post("/api/web/view", json={"email": "nobody@example.com"}).status_code == 404
+    tim.post("/api/web/view", json={"email": ""})
+    assert tim.get("/api/runs").json()["runs"] == [] and tim.get("/api/web/me").json()["viewing"] is None
+
+    assert bob.get("/api/web/people").status_code == 403
+    assert bob.post("/api/web/view", json={"email": "amy@example.com"}).status_code == 403
+    bob.cookies.set(web.VIEW_COOKIE, "amy@example.com")          # a hand-made cookie changes nothing for a member
+    assert bob.get("/api/runs").json()["runs"] == []
+    assert bob.get(f"/api/runs/coverage/{rec['id']}").status_code == 404
+    assert bob.get("/api/web/me").json()["viewing"] is None

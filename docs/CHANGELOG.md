@@ -4,6 +4,11 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 1.3.15 (3 Dec 2026), admins see everyone's projects
+Tim, 3 Dec: "jon and i have admin meaning we see everything including everyones projects that will always stay that way".
+- New: on the web, an admin (Tim or Jon) can look at any person's Library, including people whose sign-in was later removed: a "Whose Library" picker on the Library page, and a gold band on every page while looking that says whose it is, with "Back to mine". Scripts, coverage, films, files and AI history all open as that person sees them. Looking is look-only, so nothing is run, changed or removed in someone else's Library and a member's own AI key is never spent by someone else; the admin's own sign-in and AI settings stay theirs. (S-150)
+- Unchanged: a member still sees only their own work. The picker and the switch answer admins only, and a hand-made cookie does nothing for a member.
+
 ## 1.3.14 (3 Dec 2026), members bring their own AI key
 Tim, 3 Dec: "only jon and i can use the open api no one else they need to use their own".
 - Changed: on the web, only admins (Tim and Jon) run on the company's AI account. A member's writing tools and Ask Jonny run on their own Claude, ChatGPT or Gemini key, added under Settings › AI brain; it's checked with the provider, kept sealed in that member's own folder, used for their work only, and never shown to anyone. Members can't pick Gemma on the host or change the company's setup. (S-149)
