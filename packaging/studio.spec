@@ -9,7 +9,7 @@ from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, co
 
 ROOT = Path(SPECPATH).parent
 MAC = sys.platform == "darwin"
-VERSION = re.search(r'^VERSION = "([^"]+)"', (ROOT / "engine" / "studio" / "server.py").read_text(), re.M).group(1)
+VERSION = re.search(r'^VERSION = "([^"]+)"', (ROOT / "engine" / "studio" / "server.py").read_text(encoding="utf-8"), re.M).group(1)
 datas = [
     (str(ROOT / "data" / "studio_reference.db"), "data"),
     (str(ROOT / "data" / "knowledge.db"), "data"),            # Ask Jonny's index of Jon's documents (scripts/build_knowledge.py)
