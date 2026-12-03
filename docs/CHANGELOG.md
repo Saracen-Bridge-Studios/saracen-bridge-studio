@@ -4,10 +4,17 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
-## 1.3.15 (3 Dec 2026), admins see everyone's projects
+## 1.3.15 (3 Dec 2026), admins see everyone's projects, and the 1.3.14 audit's fixes
 Tim, 3 Dec: "jon and i have admin meaning we see everything including everyones projects that will always stay that way".
 - New: on the web, an admin (Tim or Jon) can look at any person's Library, including people whose sign-in was later removed: a "Whose Library" picker on the Library page, and a gold band on every page while looking that says whose it is, with "Back to mine". Scripts, coverage, films, files and AI history all open as that person sees them. Looking is look-only, so nothing is run, changed or removed in someone else's Library and a member's own AI key is never spent by someone else; the admin's own sign-in and AI settings stay theirs. (S-150)
 - Unchanged: a member still sees only their own work. The picker and the switch answer admins only, and a hand-made cookie does nothing for a member.
+- Fixed (audit, critical): the Agreement builder's draft name was used as a file path and pattern, so a member could copy any file on the server into their own run, the sign-ins and other people's scripts included, and drop files into other folders. The name now keeps safe characters only. (S-151)
+- Fixed (audit, critical): on Cloudflare, a failed look at R2 at start-up was taken for an empty bucket; the Studio started blank and its next copy-up would have erased everyone's data. R2 must now answer before the Studio starts (it asks again for about half a minute, then the container stops and the next visit tries again), a container whose restore didn't finish never copies up, and a folder missing the sign-ins is never copied over R2. (S-152)
+- Fixed (audit): an upload's name as sent (with ../ in it) was kept and read back by the AI jobs, so a member could feed a server file to their AI. Only the file's own name is kept, and older runs are read the same way. (S-153)
+- Fixed (audit): a member with no AI key of their own fell through to the host computer's engine; now they're told to add their own. Members no longer receive the team engine's address and access key from the settings, and their AI status says "your own account". (S-154)
+- Fixed (audit): wrong passwords are counted per address they come from, so guessing from elsewhere can't lock Tim or Jon out of signing in; only two password checks run at once, so a flood of sign-ins can't use up the container's memory. (S-155)
+- Fixed (audit): some long titles made an item impossible to open or remove; downloads failed for titles in other alphabets (東京物語, Żywot); an uploaded file ending in .db went up to R2 empty; settings, keys and AI choices are now written whole, so a stop mid-write can't leave them cut short. (S-156)
+- Tested: each fix has a test that fails on 1.3.14 and passes now; the R2 protections were run against a real rclone with R2 made to fail. 366 tests pass.
 
 ## 1.3.14 (3 Dec 2026), members bring their own AI key
 Tim, 3 Dec: "only jon and i can use the open api no one else they need to use their own".

@@ -7,8 +7,8 @@ runs. What web mode adds:
   hashed with scrypt (n=2^17, r=8, p=1, 16-byte salt: OWASP's figures), never stored or logged in clear.
 * sessions held on the server: a random 256-bit id in an HttpOnly, SameSite=Strict cookie (Secure over https), a new id
   at every sign-in, 12 hours idle and 7 days at most, and every session of a person ends when their password changes.
-* sign-in throttling: five wrong passwords in 15 minutes for one email, or twenty from one address, wait 15 minutes
-  (a pause, not a permanent lock-out, so nobody can lock a colleague out on purpose).
+* sign-in throttling: five wrong passwords in 15 minutes for one email from one address, or twenty from one address,
+  wait 15 minutes. Counted per address (1.3.15), so guesses from elsewhere never lock the real person out.
 * cross-site requests refused: a request that changes something must come from the Studio's own pages (the browser's
   Sec-Fetch-Site or Origin header), on top of the SameSite cookie.
 * the AI brain from the server: the company's cloud AI key lives on the server (STUDIO_AI_KEY), never in a browser.
@@ -78,8 +78,18 @@ def _save(us: dict) -> None:
     tmp.replace(f)
 
 
+# 1.3.15 audit: each check takes about 128 MB, so only a couple run at once; a flood of sign-ins waits its turn (or is
+# told to try again) instead of using up the container's memory.
+_HASH_SLOTS = threading.BoundedSemaphore(2)
+
+
 def _hash(password: str, salt: bytes) -> str:
-    return hashlib.scrypt(password.encode("utf-8"), salt=salt, maxmem=SCRYPT_MAXMEM, **SCRYPT).hex()
+    if not _HASH_SLOTS.acquire(timeout=15):
+        raise WebError(503, "The Studio is busy signing people in. Try again in a moment.", 5)
+    try:
+        return hashlib.scrypt(password.encode("utf-8"), salt=salt, maxmem=SCRYPT_MAXMEM, **SCRYPT).hex()
+    finally:
+        _HASH_SLOTS.release()
 
 
 def _norm(email: str) -> str:
@@ -172,20 +182,23 @@ def _throttled(key: str, limit: int, now: float) -> int:
 
 
 def login(email: str, password: str, ip: str = "") -> tuple[str, dict]:
+    # 1.3.15 audit: wrong passwords for an email are counted per address they came from, so guesses from somewhere
+    # else can't lock the real person out of their own sign-in.
     email, now = _norm(email), time.time()
+    ekey = f"e:{email}|{ip}"
     with _lock:
-        wait = max(_throttled("e:" + email, MAX_FAILS_EMAIL, now), _throttled("i:" + ip, MAX_FAILS_IP, now) if ip else 0)
+        wait = max(_throttled(ekey, MAX_FAILS_EMAIL, now), _throttled("i:" + ip, MAX_FAILS_IP, now) if ip else 0)
     if wait:
         raise WebError(429, f"Too many attempts. Try again in {max(1, wait // 60)} minutes.", wait)
     if not check_password(email, password):
         with _lock:
-            _fails.setdefault("e:" + email, []).append(now)
+            _fails.setdefault(ekey, []).append(now)
             if ip:
                 _fails.setdefault("i:" + ip, []).append(now)
         raise WebError(401, "That email and password don't match.")
     sid = secrets.token_urlsafe(32)                                   # 256 bits; a new id at every sign-in
     with _lock:
-        _fails.pop("e:" + email, None)
+        _fails.pop(ekey, None)
         _load_sessions()
         _sessions[_skey(sid)] = {"email": email, "created": now, "seen": now}
         _save_sessions(force=True)
@@ -337,7 +350,7 @@ def my_ai() -> dict:
 
 def save_my_ai(provider: str, model: str) -> None:
     f = store.home() / MY_AI
-    f.write_text(json.dumps({"provider": provider, "model": model}), encoding="utf-8")
+    store.write_whole(f, json.dumps({"provider": provider, "model": model}))       # 1.3.15: whole or not at all
 
 
 def ai() -> dict:

@@ -379,12 +379,19 @@ def mode_settings(settings: dict, mode: str | None) -> dict:
     return {"mode": mode, **DEFAULT_MODES[mode], **(s.get("modes") or {}).get(mode, {})}
 
 
+MEMBER_NO_KEY = "Add your own Claude, ChatGPT or Gemini key in Settings › AI brain: your work runs on your own AI account."
+
+
 def resolve(settings: dict, mode: str | None = None, use: str = "writing") -> tuple[Engine | None, str]:
     """Pick the engine (and the mode's model, if it names one). Never starts anything.
     The user's cloud AI wins when it is switched on for this use; otherwise the local engine."""
     cloud = cloud_engine(settings, use) if use else None
     if cloud:
         return cloud, ""
+    from . import web
+    if web.is_member():        # 1.3.15 audit: a member's work runs on their own key only, never on the host's engine
+        eng = cloud_engine(settings, "writing")
+        return (eng, "") if eng else (None, MEMBER_NO_KEY)
     engine, why = _resolve(settings)
     want = mode_settings(settings, mode)["model"].strip() if mode else ""
     if not engine or not want or want == engine.model:

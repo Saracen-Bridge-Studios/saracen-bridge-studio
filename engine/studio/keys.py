@@ -112,9 +112,11 @@ def put(provider: str, key: str, personal: bool = False) -> None:
     else:
         data.pop(provider, None)
     p = _path(personal)
-    p.write_text(json.dumps(data), encoding="utf-8")
+    tmp = p.with_name(p.name + ".tmp")                     # 1.3.15: whole or not at all, never cut short
+    tmp.write_text(json.dumps(data), encoding="utf-8")
     if sys.platform != "win32":
-        os.chmod(p, 0o600)
+        os.chmod(tmp, 0o600)
+    os.replace(tmp, p)
 
 
 def hint(provider: str, personal: bool = False) -> str:

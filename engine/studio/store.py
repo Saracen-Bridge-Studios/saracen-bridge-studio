@@ -108,13 +108,21 @@ def load_settings() -> dict:
     return s
 
 
+def write_whole(path: Path, text: str) -> None:
+    """Write a file so it's either the old one or the new one, never half of each (1.3.15 audit: a container stopped
+    mid-write could leave settings.json cut short, and then most pages failed)."""
+    tmp = path.with_name(path.name + f".{os.getpid()}.{threading.get_ident()}.tmp")
+    tmp.write_text(text, encoding="utf-8")
+    os.replace(tmp, path)
+
+
 def save_settings(s: dict) -> dict:
-    (base() / "settings.json").write_text(json.dumps(s, indent=2), encoding="utf-8")
+    write_whole(base() / "settings.json", json.dumps(s, indent=2))
     return s
 
 
 def _slug(s: str) -> str:
-    return re.sub(r"[^A-Za-z0-9_-]+", "-", s).strip("-")[:60] or "run"
+    return re.sub(r"[^A-Za-z0-9_-]+", "-", s).strip("-")[:60].strip("-") or "run"    # 1.3.15: no "-" left at the cut
 
 
 def _id(s: str) -> str:
@@ -122,7 +130,7 @@ def _id(s: str) -> str:
     60, so cutting them to 60 like a title (1.1.0) lost the end of every long one: Tim's "Where the Sparrows Fly",
     20 Oct, read as "Registered with the Writer's Guild of Great Britain" and then couldn't be found ("Internal Server
     Error"). Only the safe characters are kept, so an id can never point outside the runs folder."""
-    return re.sub(r"[^A-Za-z0-9_-]+", "-", s)[:120].strip("-") or "run"
+    return re.sub(r"[^A-Za-z0-9_-]+", "-", s)[:120].lstrip("-") or "run"   # 1.3.15 audit: older ids can end in "-"
 
 
 _LOCK = threading.Lock()
@@ -206,6 +214,11 @@ def _index_row(rec: dict) -> tuple:
             rec.get("inputs", {}).get("sha256"), json.dumps(rec.get("summary") or {}))
 
 
+def file_name(name) -> str:
+    """A file's own name, with any folder part (either slash) taken off: what a run folder may hold."""
+    return Path(str(name or "").replace("\\", "/")).name
+
+
 def save_run(tool: str, title: str, inputs: dict, outputs: dict, files: dict[str, bytes] | None = None,
              summary: dict | None = None) -> dict:
     stamp = time.strftime("%Y%m%d-%H%M%S")
@@ -220,10 +233,12 @@ def save_run(tool: str, title: str, inputs: dict, outputs: dict, files: dict[str
                 break
             except FileExistsError:
                 n += 1
+    if isinstance(inputs, dict) and inputs.get("file"):  # 1.3.15 audit: the name as sent may carry a path (../..); keep its own name only
+        inputs = {**inputs, "file": file_name(inputs["file"])}
     rec = {"tool": tool, "title": title, "created": time.strftime("%Y-%m-%d %H:%M:%S"), "id": d.name,
-           "inputs": inputs, "outputs": outputs, "files": sorted((files or {}).keys()), "summary": summary or {}}
+           "inputs": inputs, "outputs": outputs, "files": sorted({file_name(k) for k in (files or {})}), "summary": summary or {}}
     for name, data in (files or {}).items():
-        (d / Path(name).name).write_bytes(data)
+        (d / file_name(name)).write_bytes(data)
     (d / "run.json").write_text(json.dumps(rec, indent=1, default=str), encoding="utf-8")
     with _LOCK:
         con = _index()
@@ -276,7 +291,7 @@ def update_run(tool: str, run_id: str, outputs: dict | None = None, files: dict[
         _jobs("UPDATE jobs SET title = ? WHERE tool = ? AND run_id = ?", (title, tool, run_id), write=True)
     rec["outputs"].update(outputs or {})
     for name, data in (files or {}).items():
-        (d / Path(name).name).write_bytes(data)
+        (d / file_name(name)).write_bytes(data)
     rec["files"] = sorted(set(rec.get("files", [])) | {Path(n).name for n in (files or {})})
     rec["summary"] = (rec.get("summary") or {}) | (summary or {})
     (d / "run.json").write_text(json.dumps(rec, indent=1, default=str), encoding="utf-8")

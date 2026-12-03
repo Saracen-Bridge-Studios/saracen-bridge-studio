@@ -76,20 +76,38 @@ def _excludes() -> list[str]:
     return out
 
 
+# 1.3.15 audit: a failed look at R2 was taken for an empty bucket, the Studio started blank, and the next push copied
+# that blank folder over everyone's data. Now R2 must answer before anything starts, and nothing is ever pushed by a
+# container whose restore didn't finish.
+RESTORED = Path(os.environ.get("STUDIO_RESTORED_MARK", "/tmp/studio-restored"))
+SIGNINS = "web_users.json"
+
+
+def _list(path: str, tries: int = 6) -> list[str]:
+    """The names at one level of R2, asked until R2 answers. Raises if it never does: never guess "empty"."""
+    err = ""
+    for i in range(tries):
+        r = rclone("lsf", path, "--max-depth", "1", check=False)
+        if r.returncode == 0:
+            return [x for x in r.stdout.split("\n") if x.strip()]
+        err = r.stderr.strip()[-300:]
+        time.sleep(min(2 ** i, 15))
+    raise RuntimeError(f"R2 didn't answer ({err}); not starting rather than starting on an empty folder")
+
+
 def restore() -> None:
     HOME.mkdir(parents=True, exist_ok=True)
+    RESTORED.unlink(missing_ok=True)
     if not configured():
         log("R2 is not set up: the Studio starts with an empty folder and nothing is kept when it sleeps.")
         return
-    listing = rclone("lsf", remote(), "--max-depth", "1", check=False)
-    if listing.returncode == 0 and listing.stdout.strip():
-        rclone("copy", remote(), str(HOME), "--transfers", "16")
+    top = _list(f"r2:{BUCKET}")                     # the bucket itself always answers; its folders are listed in it
+    if f"{PREFIX}/" in top and _list(remote()):
+        rclone("copy", remote(), str(HOME), "--transfers", "16", "--retries", "5")
         log(f"restored {sum(1 for _ in HOME.rglob('*'))} items from R2")
-        return
-    seed = rclone("lsf", f"r2:{BUCKET}/seed/SaracenStudioWeb.zip", check=False)
-    if seed.returncode == 0 and seed.stdout.strip():
+    elif "seed/" in top and "SaracenStudioWeb.zip" in _list(f"r2:{BUCKET}/seed"):
         with tempfile.TemporaryDirectory() as t:
-            rclone("copy", f"r2:{BUCKET}/seed/SaracenStudioWeb.zip", t)
+            rclone("copy", f"r2:{BUCKET}/seed/SaracenStudioWeb.zip", t, "--retries", "5")
             with zipfile.ZipFile(Path(t) / "SaracenStudioWeb.zip") as z:
                 root = _zip_root(z)
                 for m in z.infolist():
@@ -103,9 +121,12 @@ def restore() -> None:
                     with z.open(m) as src, open(dest, "wb") as out:
                         shutil.copyfileobj(src, out)
         log("first start: unpacked the laptop's web data from seed/SaracenStudioWeb.zip")
+        RESTORED.write_text("seed")
         push()
         return
-    log("first start: R2 is empty, the Studio starts fresh")
+    else:
+        log("first start: R2 holds no Studio data yet, the Studio starts fresh")
+    RESTORED.write_text("ok")
 
 
 def _zip_root(z: zipfile.ZipFile) -> str:
@@ -120,6 +141,12 @@ def _zip_root(z: zipfile.ZipFile) -> str:
 def push() -> None:
     if not configured() or not HOME.exists():
         return
+    if not RESTORED.exists():
+        log("not pushing: this container's restore from R2 didn't finish, so its folder may not be the real one")
+        return
+    if not (HOME / SIGNINS).exists() and f"{PREFIX}/" in _list(f"r2:{BUCKET}") and SIGNINS in _list(remote()):
+        log(f"not pushing: R2 has the sign-ins ({SIGNINS}) but this folder doesn't, so it looks incomplete")
+        return
     rclone("sync", str(HOME), remote(), *_excludes(), "--transfers", "16")
     with tempfile.TemporaryDirectory() as t:
         n = 0
@@ -132,12 +159,22 @@ def push() -> None:
             out = Path(t) / rel
             out.parent.mkdir(parents=True, exist_ok=True)
             try:
+                with open(db, "rb") as f:
+                    is_sqlite = f.read(16) == b"SQLite format 3\x00"
+            except OSError:
+                continue
+            if not is_sqlite:                              # 1.3.15 audit: an uploaded file that only has a .db name
+                shutil.copy2(db, out)
+                n += 1
+                continue
+            try:
                 src = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=30)
                 dst = sqlite3.connect(out)
                 src.backup(dst)
                 dst.close(); src.close()
                 n += 1
             except sqlite3.Error as e:
+                out.unlink(missing_ok=True)                # never send up a half-made copy over the good one
                 log(f"skipped {rel} this round: {e}")
         if n:
             rclone("copy", t, remote(), "--transfers", "16")
@@ -165,7 +202,11 @@ def watch(pid: int) -> None:
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "restore":
-        restore()
+        try:
+            restore()
+        except Exception as e:  # noqa: BLE001 - the container stops; the next visit starts it again
+            log(f"restore failed: {e}")
+            sys.exit(1)
     elif cmd == "push":
         push()
     elif cmd == "watch" and len(sys.argv) == 3:

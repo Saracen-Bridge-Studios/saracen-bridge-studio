@@ -124,6 +124,14 @@ def _asset_stamp() -> str:
     return f"{VERSION}-{m}"
 
 
+def _download_name(name: str) -> dict:
+    """1.3.15 audit: a title in another alphabet (東京物語, Żywot) broke the download with a server error. The plain name
+    goes in ASCII, and the real one alongside it the standard way (RFC 6266), so browsers save it as titled."""
+    from urllib.parse import quote
+    plain = re.sub(r"[^\x20-\x7e]+", "_", name).replace('"', "'").replace("\\", "_")
+    return {"Content-Disposition": f"attachment; filename=\"{plain}\"; filename*=UTF-8''{quote(name, safe='')}"}
+
+
 def _page(name: str) -> Response:
     html = (UI_DIR / name).read_text(encoding="utf-8")
     v = _asset_stamp()
@@ -418,7 +426,11 @@ def catalog():
 
 @app.get("/api/settings")
 def get_settings():
-    return store.load_settings()
+    s = store.load_settings()
+    if web.is_member():          # 1.3.15 audit: the team's engine address and access key, and the admins' AI choice, are not a member's
+        s["ai_engine"] = {**s.get("ai_engine", {}), "api_key": "", "url": ""}
+        s.pop("web_ai", None)
+    return s
 
 
 @app.put("/api/settings")
@@ -489,10 +501,10 @@ def ai_status():
         return out
     if web.ENABLED:                                       # the company's cloud AI is the brain on the web
         a = web.ai(); prov = llm.CLOUD.get(a["provider"], {})
-        ok = bool(a["key"] and prov)
+        ok, mine = bool(a["key"] and prov), bool(a.get("personal"))
         return {"connected": ok, "engine": "cloud", "model": a["model"] or prov.get("model", ""),
-                "description": f"{a['model'] or prov.get('model', '')} ({prov.get('name', a['provider'])}, the company account)" if ok else "",
-                "reason": "" if ok else "The AI brain isn't set up on this server yet (STUDIO_AI_KEY).",
+                "description": f"{a['model'] or prov.get('model', '')} ({prov.get('name', a['provider'])}, {'your own account' if mine else 'the company account'})" if ok else "",
+                "reason": "" if ok else (llm.MEMBER_NO_KEY if mine else "The AI brain isn't set up on this server yet (STUDIO_AI_KEY)."),
                 "cloud": {"enabled": ok, "provider": a["provider"], "model": a["model"] or prov.get("model", ""),
                           "name": prov.get("name", a["provider"]), "has_key": ok, "active": {"chat": ok, "writing": ok}},
                 "vision": ok, "vision_reason": "", "download": {}, "web": True}
@@ -939,7 +951,7 @@ def budget_xlsx(tool: str, run_id: str):
     data = budget.workbook(rec.get("title") or "Budget", res, (rec.get("outputs") or {}).get("elements") if res.get("elements") else None)
     name = re.sub(r"[^\w\- ]+", "", rec.get("title") or "Budget").strip() or "Budget"
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": f'attachment; filename="{name} - Schedule and Budget.xlsx"'})
+                    headers=_download_name(f"{name} - Schedule and Budget.xlsx"))
 
 
 @app.get("/api/runs/{tool}/{run_id}/files/{name:path}")
@@ -1192,7 +1204,8 @@ def _casting_script(rec: dict, folder: Path, tool: str, run_id: str) -> dict:
     if isinstance(kept, dict) and kept.get("stamp") == stamp:
         return kept.get("roles") or {}
     try:
-        roles = casting.script_reading(rec["inputs"]["file"], (folder / rec["inputs"]["file"]).read_bytes(), out["breakdown"])
+        nm = store.file_name(rec["inputs"]["file"])
+        roles = casting.script_reading(nm, (folder / nm).read_bytes(), out["breakdown"])
     except Exception:  # noqa: BLE001 - a script that can't be re-read still gets its roles
         return {}
     store.update_run(tool, run_id, outputs={"casting_script": {"stamp": stamp, "roles": roles}})
@@ -1318,7 +1331,7 @@ def brand_spot_xlsx(run_id: str):
         raise HTTPException(404, "No opportunities have been spotted for this script yet.")
     name = re.sub(r"[^\w\- ]+", "", rec.get("title") or "Brand").strip() or "Brand"
     return Response(brandspot.workbook(res), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": f'attachment; filename="{name} - Brand Opportunities.xlsx"'})
+                    headers=_download_name(f"{name} - Brand Opportunities.xlsx"))
 
 
 # what each kind of AI job is called on screen
@@ -1514,7 +1527,7 @@ def bfi_pack_xlsx(tool: str, run_id: str):
         raise HTTPException(404, "This script hasn't been read for the Cultural Test yet.")
     name = re.sub(r"[^\w\- ]+", "", rec.get("title") or "BFI").strip() or "BFI"
     return Response(bfiread.workbook(res), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": f'attachment; filename="{name} - BFI Section A Answer Pack.xlsx"'})
+                    headers=_download_name(f"{name} - BFI Section A Answer Pack.xlsx"))
 
 
 @app.post("/api/tools/bfi/assess")
@@ -1591,6 +1604,7 @@ def agreement_blank():
 async def agreement_build(file: UploadFile = File(...), draft_name: str = Form("Term_Sheet_DRAFT_01"),
                           include_proposed: bool = Form(False)):
     data = await file.read()
+    draft_name = agreement.safe_name(draft_name)
     res = agreement.build(data, draft_name, include_proposed)
     if not res["ok"]:
         return {"ok": False, "error": res["error"], "problems": res.get("problems", []), "validation": res.get("validation", "")}
@@ -1733,7 +1747,7 @@ def sales_workbook(run_id: str):
     data = sales.workbook_bytes(rec.get("inputs") or {})
     name = re.sub(r"[^\w\- ]+", "", rec.get("title") or "Valuation").strip() or "Valuation"
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                    headers={"Content-Disposition": f'attachment; filename="{name} - Sales Valuation Engine v4.1.xlsx"'})
+                    headers=_download_name(f"{name} - Sales Valuation Engine v4.1.xlsx"))
 
 
 # ---------- lookups ----------
@@ -1794,7 +1808,7 @@ def brand_shortlist_csv(run: str = ""):
         w.writerow([r.get(k, "") if r.get(k) is not None else "" for k, _ in BRAND_CSV])
     safe = re.sub(r"[^A-Za-z0-9 ._-]+", "", name).strip() or "Brand shortlist"
     return Response("\ufeff" + buf.getvalue(), media_type="text/csv; charset=utf-8",
-                    headers={"Content-Disposition": f'attachment; filename="{safe}.csv"'})
+                    headers=_download_name(f"{safe}.csv"))
 
 
 @app.put("/api/runs/brand/{run_id}/targets")
@@ -1871,7 +1885,7 @@ def agents_compare_csv(project: str | None = None, scope: str = "INTERNATIONAL_S
     c = agents.snapshot(_project_or_404(project), scope) if project else agents.compare(None, scope)
     name = re.sub(r"[^\w\- ]+", "", ((c.get("project") or {}).get("title") or "Sales agents")).strip() or "Sales agents"
     return Response(agents.csv_bytes(c), media_type="text/csv",
-                    headers={"Content-Disposition": f'attachment; filename="{name} - Sales agents.csv"'})
+                    headers=_download_name(f"{name} - Sales agents.csv"))
 
 
 @app.post("/api/agents/fit")

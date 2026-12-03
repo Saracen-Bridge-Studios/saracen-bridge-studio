@@ -120,7 +120,7 @@ def run_coverage(job: dict) -> None:
     from .server import fresh_breakdown                 # coverage is written from the current reading of the script
     fresh_breakdown(job["tool"], job["run_id"])
     rec, folder = store.get_run(job["tool"], job["run_id"])
-    name = rec["inputs"]["file"]
+    name = store.file_name(rec["inputs"]["file"])      # 1.3.15 audit: never a path, even from an older run.json
     data = (folder / name).read_bytes()
     breakdown = rec["outputs"]["breakdown"]
     jid = job["id"]
@@ -175,7 +175,7 @@ def run_brandspot(job: dict) -> None:
     from .server import fresh_breakdown                 # spotting reads the current reading of the script
     fresh_breakdown(job["tool"], job["run_id"])
     rec, folder = store.get_run(job["tool"], job["run_id"])
-    name = rec["inputs"]["file"]
+    name = store.file_name(rec["inputs"]["file"])      # 1.3.15 audit: never a path, even from an older run.json
     data = (folder / name).read_bytes()
     jid = job["id"]
     opts = job.get("options") or {}
@@ -191,7 +191,7 @@ def run_elements(job: dict) -> None:
     from .server import fresh_breakdown
     fresh_breakdown(job["tool"], job["run_id"])
     rec, folder = store.get_run(job["tool"], job["run_id"])
-    name = rec["inputs"]["file"]
+    name = store.file_name(rec["inputs"]["file"])      # 1.3.15 audit: never a path, even from an older run.json
     data = (folder / name).read_bytes()
     jid = job["id"]
     result = elements.tag(name, data, rec["outputs"]["breakdown"], store.load_settings(),
@@ -206,7 +206,7 @@ def run_bfiread(job: dict) -> None:
     from .server import fresh_breakdown
     fresh_breakdown(job["tool"], job["run_id"])
     rec, folder = store.get_run(job["tool"], job["run_id"])
-    name = rec["inputs"]["file"]
+    name = store.file_name(rec["inputs"]["file"])      # 1.3.15 audit: never a path, even from an older run.json
     data = (folder / name).read_bytes()
     jid = job["id"]
     result = bfiread.read(name, data, rec["outputs"]["breakdown"], store.load_settings(),
@@ -220,7 +220,7 @@ def run_casting(job: dict) -> None:
     from .server import fresh_breakdown
     fresh_breakdown(job["tool"], job["run_id"])
     rec, folder = store.get_run(job["tool"], job["run_id"])
-    name = rec["inputs"]["file"]
+    name = store.file_name(rec["inputs"]["file"])      # 1.3.15 audit: never a path, even from an older run.json
     jid = job["id"]
     result = casting.read_roles(name, (folder / name).read_bytes(), rec["outputs"]["breakdown"], store.load_settings(),
                                 mode=(job.get("options") or {}).get("mode"), progress=lambda m: store.set_job(jid, progress=m),
