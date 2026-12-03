@@ -23,7 +23,7 @@ from starlette.concurrency import run_in_threadpool
 from . import web
 from . import agents, agreement, assist, bfi, bfiread, brandspot, budget, casting, coverage, estimates, schedreason, sales, fetch, finance, greenlight, incentive, jobs, keys, knowledge, llm, lookbook, lookups, ocr, producerfee, refdata, script, store, termsheet
 
-VERSION = "1.3.13"
+VERSION = "1.3.14"
 UI_DIR = refdata.app_root() / "ui"
 CATALOG = json.loads((refdata.app_root() / "tools" / "catalog.json").read_text(encoding="utf-8"))
 GENRES = json.loads((refdata.app_root() / "tools" / "genres.json").read_text(encoding="utf-8"))   # Tim's list (1.1.2)
@@ -168,7 +168,7 @@ def web_me(request: Request):
     prov = llm.CLOUD.get(a["provider"], {})
     return {"web": True, "user": _web_user(request), "public_url": pub,
             "ai": {"provider": a["provider"], "name": prov.get("name", a["provider"]), "maker": prov.get("maker", ""),
-                   "model": a["model"] or prov.get("model", ""), "ready": bool(a["key"] and prov)}}
+                   "model": a["model"] or prov.get("model", ""), "ready": bool(a["key"] and prov), "personal": bool(a.get("personal"))}}
 
 
 _KEY_LOOKS = {"openai": ("sk-", "the long secret key that starts with sk-"), "anthropic": ("sk-ant-", "the key that starts with sk-ant-"),
@@ -190,18 +190,20 @@ def _check_key(prov: str, key: str) -> list[str]:
 
 
 def _web_ai_view() -> dict:
-    a = web.ai()
-    return {"provider": a["provider"], "ready": bool(a["key"]) if a["provider"] != "local" else bool(llm.status(store.load_settings()).get("connected")),
-            "providers": [{"id": "local", "name": "Gemma", "maker": "The host computer", "needs_key": False}]
+    a, member = web.ai(), web.is_member()
+    return {"provider": a["provider"], "personal": member,
+            "ready": bool(a["key"]) if a["provider"] != "local" else bool(llm.status(store.load_settings()).get("connected")),
+            "providers": ([] if member else [{"id": "local", "name": "Gemma", "maker": "The host computer", "needs_key": False}])
             + [{"id": p, "name": v["name"], "maker": v["maker"], "needs_key": True, "keys_at": v["keys_at"],
                 "has_key": bool(web.ai_key_for(p)),
-                "hint": keys.hint(p)} for p, v in llm.CLOUD.items()]}
+                "hint": keys.hint(p, personal=member)} for p, v in llm.CLOUD.items()]}
 
 
 @app.get("/api/web/ai")
 def web_ai_get(request: Request):
-    """Admin: where the AI work runs now, and which cloud accounts have a key (1.3.4). Keys never come back."""
-    _web_admin(request)
+    """Where the AI work runs now, and which cloud accounts have a key (1.3.4). Keys never come back. An admin sees the
+    company's setup; a member (1.3.14) sees their own."""
+    _web_user(request)
     return _web_ai_view()
 
 
@@ -209,11 +211,13 @@ def web_ai_get(request: Request):
 def web_ai_put(request: Request, body: dict = Body(...)):
     """Admin (1.3.4; Tim, 22 Nov: "the three main ones with a button then an add button ... and an ok"): add or remove a
     cloud account's key, and choose where the team's AI work runs. The key is kept on this computer, sealed, and never
-    sent back to a browser."""
-    _web_admin(request)
+    sent back to a browser. A member (1.3.14) does the same for their own account: their key is kept in their own
+    folder and is used for their work only; the company's key is never theirs to use or change."""
+    _web_user(request)
+    member = web.is_member()
     prov = str(body.get("provider") or "")
-    if prov not in web.AI_CHOICES:
-        raise HTTPException(400, "Choose Gemma, Claude, ChatGPT or Gemini.")
+    if prov not in web.AI_CHOICES or (member and prov == "local"):
+        raise HTTPException(400, "Choose Claude, ChatGPT or Gemini." if member else "Choose Gemma, Claude, ChatGPT or Gemini.")
     key = body.get("key")
     if isinstance(key, str) and key.strip():
         if prov == "local":
@@ -222,12 +226,19 @@ def web_ai_put(request: Request, body: dict = Body(...)):
         if len(k) < 20 or len(k) > 400 or any(c.isspace() for c in k):
             raise HTTPException(400, f"That doesn't look like a {llm.CLOUD[prov]['name']} key. Copy the whole key and paste it again.")
         _check_key(prov, k)                                   # 1.3.10: kept only if the account accepts it
-        keys.put(prov, k)
+        keys.put(prov, k, personal=member)
     if body.get("remove_key") and prov != "local":
-        keys.put(prov, "")
+        keys.put(prov, "", personal=member)
     if body.get("use"):
         if prov != "local" and not web.ai_key_for(prov):
             raise HTTPException(409, f"Add a {llm.CLOUD[prov]['name']} key first.")
+        if member:
+            model = str(body.get("model") or "").strip()[:120]
+            if model and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/\-]*", model):
+                raise HTTPException(400, "That doesn't look like a model name.")
+            old = web.my_ai()
+            web.save_my_ai(prov, model or (str(old.get("model") or "") if old.get("provider") == prov else ""))
+            return _web_ai_view()
         s = store.load_settings()
         old = s.get("web_ai") or {}
         model = str(body.get("model") or "").strip()[:120]
@@ -241,12 +252,17 @@ def web_ai_put(request: Request, body: dict = Body(...)):
 @app.put("/api/web/ai-model")
 def web_ai_model(request: Request, body: dict = Body(...)):
     """Admin: choose the model the AI brain uses (1.3.1), from Settings, without touching the server. A blank model goes
-    back to the server's own setting (STUDIO_AI_MODEL, or the Studio's default for the provider)."""
-    _web_admin(request)
+    back to the server's own setting (STUDIO_AI_MODEL, or the Studio's default for the provider). A member chooses for
+    their own account (1.3.14)."""
+    _web_user(request)
     a = web.ai()
     model = str(body.get("model") or "").strip()[:120]
     if model and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._:/\-]*", model):
         raise HTTPException(400, "That doesn't look like a model name.")
+    if web.is_member():
+        web.save_my_ai(a["provider"], model)
+        a = web.ai()
+        return {"provider": a["provider"], "in_use": a["model"] or llm.CLOUD.get(a["provider"], {}).get("model", ""), "chosen": model}
     s = store.load_settings()
     s["web_ai"] = {"provider": a["provider"], "model": model}
     store.save_settings(s)
@@ -257,8 +273,9 @@ def web_ai_model(request: Request, body: dict = Body(...)):
 @app.get("/api/web/ai-models")
 def web_ai_models(request: Request, provider: str = ""):
     """Admin: ask the cloud account which models it offers today (1.3.6; Tim, 22 Nov: "ping the api, api tells us what
-    models are available and we choose it"). Any provider with a key, not only the one in use."""
-    _web_admin(request)
+    models are available and we choose it"). Any provider with a key, not only the one in use. A member's own key
+    for a member (1.3.14)."""
+    _web_user(request)
     a = web.ai()
     prov = provider or a["provider"]
     if prov not in llm.CLOUD:

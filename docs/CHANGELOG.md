@@ -4,6 +4,11 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 1.3.14 (3 Dec 2026), members bring their own AI key
+Tim, 3 Dec: "only jon and i can use the open api no one else they need to use their own".
+- Changed: on the web, only admins (Tim and Jon) run on the company's AI account. A member's writing tools and Ask Jonny run on their own Claude, ChatGPT or Gemini key, added under Settings › AI brain; it's checked with the provider, kept sealed in that member's own folder, used for their work only, and never shown to anyone. Members can't pick Gemma on the host or change the company's setup. (S-149)
+- Checked: each person's Library stays private (1.3.11), and the desktop's own key settings stay closed on the web.
+
 ## 1.3.13 (3 Dec 2026), the web Studio on Cloudflare Containers
 Tim, 3 Dec: "we need to get the containers working".
 - New: packaging/cloudflare runs the web Studio in a Cloudflare Container behind a small Worker, so the laptop no longer has to host it. The data folder lives in an R2 bucket: brought down at start, copied back every two minutes and at stop (databases through SQLite's own backup), and the laptop's data comes across from one zip on first start. A manual GitHub workflow builds and deploys it. (S-148)

@@ -281,10 +281,41 @@ def same_site(headers) -> bool:
 AI_CHOICES = ("local", "anthropic", "openai", "gemini")
 
 
+MY_AI = "my_ai.json"
+
+
+def is_member() -> bool:
+    """1.3.14 (Tim, 3 Dec: "only jon and i can use the open api ... they need to use their own"): on the web, a member's
+    AI work runs on their own key, never the company's. Admins (Tim and Jon) use the company account."""
+    if not ENABLED:
+        return False
+    email = store.current_user()
+    return bool(email) and users().get(email, {}).get("role") != "admin"
+
+
+def my_ai() -> dict:
+    try:
+        d = json.loads((store.home() / MY_AI).read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_my_ai(provider: str, model: str) -> None:
+    f = store.home() / MY_AI
+    f.write_text(json.dumps({"provider": provider, "model": model}), encoding="utf-8")
+
+
 def ai() -> dict:
     """Where the team's AI work runs. An admin's choice in Settings comes first (1.3.4: Gemma on the host computer, or
     Claude, ChatGPT or Gemini with a key added there); otherwise the server's own setting: STUDIO_AI_PROVIDER (local,
     openai, anthropic or gemini), STUDIO_AI_KEY and STUDIO_AI_MODEL (blank uses the Studio's default)."""
+    if is_member():                                       # their own account and key only; never Gemma, never the company's
+        from . import keys
+        mine = my_ai()
+        prov = mine.get("provider") if mine.get("provider") in AI_CHOICES[1:] else "openai"
+        return {"provider": prov, "key": keys.get(prov, personal=True),
+                "model": str(mine.get("model") or "") if mine.get("provider") == prov else "", "personal": True}
     env_prov = os.environ.get("STUDIO_AI_PROVIDER", "openai").strip().lower()
     prov, model = env_prov, os.environ.get("STUDIO_AI_MODEL", "").strip()
     try:
@@ -310,6 +341,8 @@ def ai_key_for(prov: str) -> str:
     from . import keys
     if prov not in AI_CHOICES or prov == "local":
         return ""
+    if is_member():
+        return keys.get(prov, personal=True)
     return keys.get(prov) or (os.environ.get("STUDIO_AI_KEY", "").strip()
                               if os.environ.get("STUDIO_AI_PROVIDER", "openai").strip().lower() == prov else "")   # same default as ai()
 

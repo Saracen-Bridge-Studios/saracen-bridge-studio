@@ -531,7 +531,7 @@ function askBuild() {
         el("div", { class: "jon jon-hero", html: jonSvg(false) }),
         el("div", { class: "hello" }, "I'm Jonny. How can I help with ", el("em", {}, "your film?")),
         el("p", {}, "I know every tool in the Studio and Saracen Bridge's own methods, and I can see the page you're on. Ask me how to do something, what a result means, or for notes on the project."),
-        off ? el("div", { class: "notice", style: "margin:6px 0 0" }, el("div", { class: "ic" }, icon("sparkle")), el("div", { class: "grow" }, el("div", {}, "No AI engine yet"), el("div", { class: "sub" }, WEB.web ? ((WEB.user || {}).role === "admin" ? "Pick Gemma or a cloud AI in Settings › AI brain." : "Ask an admin to set up the AI brain in Settings.") : "Connect Gemma, or your own cloud AI, in Settings.")), el("a", { class: "btn sm", href: "#/settings" }, "Set up"))
+        off ? el("div", { class: "notice", style: "margin:6px 0 0" }, el("div", { class: "ic" }, icon("sparkle")), el("div", { class: "grow" }, el("div", {}, "No AI engine yet"), el("div", { class: "sub" }, WEB.web ? ((WEB.user || {}).role === "admin" ? "Pick Gemma or a cloud AI in Settings › AI brain." : "Add your own Claude, ChatGPT or Gemini key in Settings › AI brain.") : "Connect Gemma, or your own cloud AI, in Settings.")), el("a", { class: "btn sm", href: "#/settings" }, "Set up"))
           : el("div", { class: "sugs" }, askSuggestions().map(q => el("button", { type: "button", class: "sug", onclick: () => { input.value = q; go(); } }, icon("arrow"), q)))));
     }
     const stick = nearBottom() || ASK.msgs.some(m => !m._el);
@@ -652,8 +652,8 @@ function webFoot(foot) {
   const a = WEB.ai || {}, u = WEB.user || {};
   const initials = (u.name || u.email || "?").split(/[\s@.]+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("");
   put(foot,
-    el("a", { class: "engine-chip web-brain", href: "#/settings", title: a.ready ? `${a.model} (${a.name}, the company account)` : "The AI brain isn't set up on this server yet" },
-      el("span", { class: "dot " + (a.ready ? "ok" : "warn") }), el("span", {}, el("b", {}, "AI brain"), a.ready ? (a.local ? "Gemma · the host computer" : `${a.name} · company account`) : "Not set up yet")),
+    el("a", { class: "engine-chip web-brain", href: "#/settings", title: a.ready ? `${a.model} (${a.name}, ${a.personal ? "your own account" : "the company account"})` : a.personal ? "Add your own AI key in Settings" : "The AI brain isn't set up on this server yet" },
+      el("span", { class: "dot " + (a.ready ? "ok" : "warn") }), el("span", {}, el("b", {}, "AI brain"), a.ready ? (a.local ? "Gemma · the host computer" : `${a.name} · ${a.personal ? "your account" : "company account"}`) : a.personal ? "Add your key" : "Not set up yet")),
     el("div", { class: "web-user" }, el("span", { class: "who", title: u.email }, el("i", {}, initials), el("span", {}, u.name || u.email)),
       el("button", { type: "button", class: "btn quiet sm", onclick: webSignOut }, "Sign out")),
     el("div", { class: "ver" }, el("span", {}, VERSION ? `v${VERSION}` : ""),
@@ -3101,7 +3101,8 @@ async function webSettings() {
   const eye = inp => el("button", { type: "button", class: "btn sm quiet pw-eye", "aria-label": "Show password", onclick: ev => { const v = inp.type === "password"; inp.type = v ? "text" : "password"; ev.currentTarget.textContent = v ? "Hide" : "Show"; } }, "Show");
   const brainModel = el("div", { class: "row", style: "gap:10px;align-items:flex-end;flex:1 1 100%" });
   const brain = el("div", { class: "card", "data-ai-setup": "" }, el("h2", {}, icon("sparkle"), "AI brain"),
-    el("p", { class: "muted small", style: "margin-top:-4px" }, admin ? "Choose where the Studio's AI work runs for everyone. Nobody else needs a key of their own."
+    el("p", { class: "muted small", style: "margin-top:-4px" }, admin ? "Choose where the Studio's AI work runs for you and Jon, on the company account. Members use their own key."
+      : a.personal ? "Writing tools and Ask Jonny run on your own AI account. Add your key below: it's kept for you only, it's used for your work only, and nobody else can see or use it."
       : a.local ? "Writing tools and Ask Jonny run on Gemma, on the computer that hosts this Studio. Nothing is sent to a cloud AI. It does one job at a time, at that computer's speed."
       : "Writing tools and Ask Jonny use the company's cloud AI account, set up on this server. Nobody needs a key of their own."),
     a.ready ? el("div", { class: "kpis", style: "margin-top:6px" },
@@ -3110,13 +3111,13 @@ async function webSettings() {
       : el("p", { class: "note PRELIMINARY" }, a.local ? `Gemma isn't ready on the host computer. ${a.reason || ""}${admin ? " To use a cloud AI instead, pick Claude, ChatGPT or Gemini below and press its OK button." : " An admin can switch to a cloud AI in Settings."}` : admin ? "Not set up yet: pick one below, add its key and press OK." : "Not set up yet. An admin chooses the AI brain in Settings."),
     el("p", { class: "muted small", style: "margin:14px 0 0" }, a.local ? "What you send the AI (a script, a question, a page) stays on the host computer. Calculation tools never use the AI."
       : a.provider === "anthropic"
-      ? "What you send the AI (a script, a question, a page) goes to Anthropic through the company account. Anthropic doesn't keep API prompts and answers by default, except on Fable and Mythos models (30 days), and doesn't train on them without permission. Calculation tools never use the AI."
+      ? `What you send the AI (a script, a question, a page) goes to Anthropic through ${a.personal ? "your own" : "the company"} account. Anthropic doesn't keep API prompts and answers by default, except on Fable and Mythos models (30 days), and doesn't train on them without permission. Calculation tools never use the AI.`
       : a.provider === "openai"
-      ? "What you send the AI (a script, a question, a page) goes to OpenAI through the company account. OpenAI doesn't use API data to train its models unless the account opts in, and keeps it for up to 30 days for abuse monitoring; zero data retention is available from OpenAI on approval. Calculation tools never use the AI."
-      : `What you send the AI goes to ${a.maker || a.name} under the company account's API terms. Calculation tools never use the AI.`),
+      ? `What you send the AI (a script, a question, a page) goes to OpenAI through ${a.personal ? "your own" : "the company"} account. OpenAI doesn't use API data to train its models unless the account opts in, and keeps it for up to 30 days for abuse monitoring; zero data retention is available from OpenAI on approval. Calculation tools never use the AI.`
+      : `What you send the AI goes to ${a.maker || a.name} under ${a.personal ? "your own" : "the company"} account's API terms. Calculation tools never use the AI.`),
     a.ready ? el("div", { class: "row", style: "margin-top:16px" }, el("button", { type: "button", class: "btn primary", onclick: async ev => { const b = ev.currentTarget; b.disabled = true; await testEngine(); b.disabled = false; } }, icon("sparkle"), "Test the AI brain"),
       u.role === "admin" ? brainModel : null) : null);
-  if (admin) webBrainPicker(brain);                         /* 1.3.4: the admin picks where the AI runs, and adds keys, right here */
+  if (admin || a.personal) webBrainPicker(brain);          /* 1.3.14: a member adds their own key here; admins set up the company's */                         /* 1.3.4: the admin picks where the AI runs, and adds keys, right here */
   if (false) (async () => {       /* 1.3.1's separate model chooser: replaced by step 3 of the picker (1.3.6) */
     let r; try { r = await api.get("/api/web/ai-models"); } catch (e) { return put(brainModel, el("span", { class: "muted small" }, `Couldn't list the account's models: ${e.message}`)); }
     const sel = el("select", { "aria-label": "Model for the AI brain" },

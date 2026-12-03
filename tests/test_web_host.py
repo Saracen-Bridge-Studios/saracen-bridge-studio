@@ -122,8 +122,8 @@ def test_an_admin_picks_the_ai_and_adds_a_key_in_settings(tmp_path, monkeypatch)
     web.add_user("boss@example.com", "Boss", "admin", "correct horse battery")
     web.add_user("crew@example.com", "Crew", "member", "correct horse battery")
     assert c.post("/api/web/login", json={"email": "crew@example.com", "password": "correct horse battery"}).status_code == 200
-    assert c.get("/api/web/ai").status_code == 403                       # members can't change it
-    assert c.put("/api/web/ai", json={"provider": "openai", "key": "x" * 40}).status_code == 403
+    assert c.get("/api/web/ai").json()["personal"]                       # 1.3.14: a member sees only their own setup
+    assert c.put("/api/web/ai", json={"provider": "local", "use": True}).status_code == 400   # and can't touch the company's
     c.post("/api/web/logout")
     assert c.post("/api/web/login", json={"email": "boss@example.com", "password": "correct horse battery"}).status_code == 200
     v = c.get("/api/web/ai").json()
@@ -296,3 +296,45 @@ def test_the_old_shared_library_goes_to_the_admins_only(tmp_path, monkeypatch):
     with store.as_user("guest@example.com"):
         assert store.list_runs()["runs"] == []
     assert not store.migrate_shared_library(["tim@example.com"])["moved"]   # once only
+
+
+def test_only_admins_use_the_company_key_members_bring_their_own(tmp_path, monkeypatch):
+    """1.3.14 (Tim, 3 Dec: "only jon and i can use the open api no one else they need to use their own"). A member's AI
+    work runs on their own key, kept in their own folder; the company's key is never used for them, and the desktop's
+    key settings stay closed on the web."""
+    from studio import llm, web, keys, server, store
+    monkeypatch.setenv("STUDIO_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("STUDIO_AI_PROVIDER", "openai")
+    monkeypatch.setenv("STUDIO_AI_KEY", "sk-company-key-000000000000000000")
+    monkeypatch.setenv("STUDIO_WEB", "1")
+    monkeypatch.setattr(web, "ENABLED", True)
+    monkeypatch.setattr(web, "SCRYPT", {"n": 2 ** 10, "r": 8, "p": 1, "dklen": 32})
+    monkeypatch.setattr(server, "_check_key", lambda prov, key: ["gpt-test"])
+    web._sessions.clear(); web._fails.clear()
+    from fastapi.testclient import TestClient
+    from studio.server import app
+    web.add_user("jon@saracenbridge.com", "Jon", "admin", "correct horse battery")
+    web.add_user("amy@example.com", "Amy", "member", "correct horse battery")
+    jon, amy = TestClient(app), TestClient(app)
+    for c, e in ((jon, "jon@saracenbridge.com"), (amy, "amy@example.com")):
+        assert c.post("/api/web/login", json={"email": e, "password": "correct horse battery"}).status_code == 200
+    assert jon.get("/api/web/me").json()["ai"]["ready"]                              # admins: the company account
+    me = amy.get("/api/web/me").json()["ai"]
+    assert me["personal"] and not me["ready"]                                        # a member: nothing until her own key
+    with store.as_user("amy@example.com"):
+        assert web.ai()["key"] == "" and llm.cloud_engine({}, "writing") is None    # never the company's key
+    v = amy.get("/api/web/ai").json()
+    assert v["personal"] and [p["id"] for p in v["providers"]] == list(llm.CLOUD)    # no Gemma for members
+    assert amy.put("/api/web/ai", json={"provider": "openai", "key": "sk-amys-own-key-1111111111111111"}).status_code == 200
+    assert amy.put("/api/web/ai", json={"provider": "openai", "use": True}).status_code == 200
+    with store.as_user("amy@example.com"):
+        assert web.ai()["key"] == "sk-amys-own-key-1111111111111111"
+    with store.as_user("jon@saracenbridge.com"):
+        assert web.ai()["key"] == "sk-company-key-000000000000000000"               # the company's is untouched
+    assert keys.get("openai") == ""                                                 # nothing written to the shared folder
+    assert amy.put("/api/web/ai", json={"provider": "local", "use": True}).status_code == 400
+    for call in (lambda: amy.get("/api/cloud"), lambda: amy.put("/api/cloud", json={"provider": "openai", "key": "sk-x" * 10}),
+                 lambda: amy.get("/api/cloud/models?provider=openai"), lambda: amy.post("/api/cloud/test", json={}),
+                 lambda: amy.post("/api/ai/download", json={"model": "x"})):
+        assert call().status_code == 403
+    assert jon.get("/api/cloud").status_code == 403                                 # desktop-only on the web, for everyone

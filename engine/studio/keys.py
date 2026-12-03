@@ -19,8 +19,9 @@ from . import store
 FILE = "cloud_keys.json"
 
 
-def _path():
-    return store.base() / FILE
+def _path(personal: bool = False):
+    """The company's keys sit in the shared folder; a web member's own keys (1.3.14) in that person's own folder."""
+    return (store.home() if personal else store.base()) / FILE
 
 
 if sys.platform == "win32":
@@ -86,15 +87,15 @@ else:
         return base64.b64decode(s.split(":", 1)[-1])
 
 
-def _load() -> dict:
+def _load(personal: bool = False) -> dict:
     try:
-        return json.loads(_path().read_text(encoding="utf-8"))
+        return json.loads(_path(personal).read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return {}
 
 
-def get(provider: str) -> str:
-    raw = _load().get(provider)
+def get(provider: str, personal: bool = False) -> str:
+    raw = _load(personal).get(provider)
     if not raw:
         return ""
     try:
@@ -103,20 +104,20 @@ def get(provider: str) -> str:
         return ""
 
 
-def put(provider: str, key: str) -> None:
-    data = _load()
+def put(provider: str, key: str, personal: bool = False) -> None:
+    data = _load(personal)
     key = (key or "").strip()
     if key:
         data[provider] = _seal(key.encode())
     else:
         data.pop(provider, None)
-    p = _path()
+    p = _path(personal)
     p.write_text(json.dumps(data), encoding="utf-8")
     if sys.platform != "win32":
         os.chmod(p, 0o600)
 
 
-def hint(provider: str) -> str:
+def hint(provider: str, personal: bool = False) -> str:
     """'…abcd' for a saved key, '' for none: enough to recognise it, never enough to use it."""
-    k = get(provider)
+    k = get(provider, personal)
     return f"…{k[-4:]}" if len(k) >= 8 else ("saved" if k else "")
