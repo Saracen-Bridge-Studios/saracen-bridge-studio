@@ -4,6 +4,12 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 1.3.17 (9 Dec 2026), "Forgot your password?" on the web Studio
+Tim, 9 Dec: "we need to enable to reset passwords there is no option here".
+- New: the sign-in page on Cloudflare has "Forgot your password?". You give your email, the reset code and a new password. The reset code is a setting Tim or Jon makes in Cloudflare (Workers › saracen-studio › Settings › Variables and secrets, a secret named STUDIO_RESET_CODE, at least 16 characters). Only Cloudflare's front door sees the code; each code sets one password, and every session of that person ends. Without the setting, the option says it's switched off. (S-158)
+- Unchanged: admins are still made only on the host; this changes a password, never who is an admin. An admin can still give a member a new password from the Team page. The desktop and a web host on a computer have no such option.
+- Tested: the reset works once per code, refuses a used code, refuses without the check from the front door, ends the person's sessions, and doesn't exist outside Cloudflare; the Worker's code type-checks.
+
 ## 1.3.16 (9 Dec 2026), the Cloudflare deploy runs when the deploy branch moves
 Tim, 9 Dec: "Laptop isn't an option anymore let's update the server and get it up".
 - Changed: the GitHub workflow that builds the web Studio and deploys it to Cloudflare now runs by itself whenever the cloudflare-deploy branch is updated. It could only be started by hand before, and GitHub hides a by-hand workflow that isn't on main, which we never merge into, so there was no button to press. Cloudflare's own Git connection can't see this repository from Jon's GitHub, so this workflow is the deploy route. (S-157)

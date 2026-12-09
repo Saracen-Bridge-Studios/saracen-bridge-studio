@@ -24,6 +24,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import shutil
 import threading
@@ -165,6 +166,31 @@ def set_password(email: str, password: str | None = None) -> str:
         _save(us)
     end_sessions(email)
     return password
+
+
+RESETS_FILE = "web_resets_used.json"
+_reset_lock = threading.Lock()      # its own: set_password takes _lock
+
+
+def reset_with_code(email: str, password: str, code_hash: str) -> None:
+    """1.3.17: a new password through the sign-in page's "Forgot your password?", on Cloudflare only. code_hash is the
+    SHA-256 of the reset code, set by the Worker after it checked the code; the Worker strips it from every other
+    request. Each code sets one password; the next reset needs a new code in Cloudflare."""
+    if not re.fullmatch(r"[0-9a-f]{64}", code_hash or ""):
+        raise WebError(403, "Password reset isn't available here.")
+    f = _users_path().with_name(RESETS_FILE)    # beside the sign-ins, so R2 keeps it with them
+    with _reset_lock:
+        try:
+            used = set(json.loads(f.read_text(encoding="utf-8")))
+        except (OSError, ValueError):
+            used = set()
+        if code_hash in used:
+            raise WebError(403, "That reset code has been used. Tim or Jon sets a new one in Cloudflare.")
+        if not password:
+            raise WebError(400, "Choose a new password.")
+        set_password(email, password)
+        used.add(code_hash)
+        store.write_whole(f, json.dumps(sorted(used)))
 
 
 def check_password(email: str, password: str) -> bool:
