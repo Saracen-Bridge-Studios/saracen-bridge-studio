@@ -4,6 +4,11 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 1.3.19 (9 Dec 2026), the password reset is off the public sign-in page
+Tim, 9 Dec: "This should not be listed on our public sign in area."
+- Changed: the sign-in page no longer mentions a reset (1.3.17 also showed the form open, because the page's own style overrode "hidden"). The reset form has its own page at /reset, linked from nowhere, on Cloudflare only; it still needs the reset code, checked at Cloudflare's front door, one password per code. (S-160)
+- Tested: the sign-in page has no reset wording; /reset answers on Cloudflare and nowhere else.
+
 ## 1.3.18 (9 Dec 2026), a deploy replaces the running web Studio straight away
 Tim, 9 Dec: "Why are you taking 15 min to push this ?"
 - Fixed: after a deploy, Cloudflare kept the old Studio running until it went to sleep, so 1.3.17 wasn't served for over 20 minutes. Now the first visit after a deploy checks the running Studio's version against the deploy's; if it's older, the old one is stopped (told to save first, so its last changes go up to R2) and the new one starts. (S-159)

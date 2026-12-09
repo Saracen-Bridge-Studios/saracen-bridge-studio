@@ -61,6 +61,11 @@ def test_the_reset_is_not_there_off_cloudflare(client, monkeypatch):
     assert web.check_password("tim@example.com", "old password here")
 
 
-def test_the_sign_in_page_offers_it(client):
+def test_the_reset_form_is_unlisted(client, monkeypatch):
+    """1.3.19: not on the public sign-in page; its own page at /reset, on Cloudflare only."""
     page = client.get("/login").text
-    assert "Forgot your password?" in page and "/api/web/reset-password" in page
+    assert "Forgot" not in page and "reset" not in page.lower()
+    r = client.get("/reset")
+    assert r.status_code == 200 and "/api/web/reset-password" in r.text
+    monkeypatch.delenv("STUDIO_CLOUD")
+    assert client.get("/reset").status_code == 404

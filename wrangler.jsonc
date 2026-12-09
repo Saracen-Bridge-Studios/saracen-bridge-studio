@@ -19,6 +19,6 @@
     "R2_BUCKET": "saracen-studio-data",
     "STUDIO_PUBLIC_URL": "https://studio.twokingdomsentertainment.com",
     "STUDIO_AI_PROVIDER": "openai",
-    "STUDIO_VERSION": "1.3.18"
+    "STUDIO_VERSION": "1.3.19"
   }
 }

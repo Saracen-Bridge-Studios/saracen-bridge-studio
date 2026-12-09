@@ -23,7 +23,7 @@ from starlette.concurrency import run_in_threadpool
 from . import web
 from . import agents, agreement, assist, bfi, bfiread, brandspot, budget, casting, coverage, estimates, schedreason, sales, fetch, finance, greenlight, incentive, jobs, keys, knowledge, llm, lookbook, lookups, ocr, producerfee, refdata, script, store, termsheet
 
-VERSION = "1.3.18"
+VERSION = "1.3.19"
 UI_DIR = refdata.app_root() / "ui"
 CATALOG = json.loads((refdata.app_root() / "tools" / "catalog.json").read_text(encoding="utf-8"))
 GENRES = json.loads((refdata.app_root() / "tools" / "genres.json").read_text(encoding="utf-8"))   # Tim's list (1.1.2)
@@ -53,7 +53,7 @@ async def _unexpected(request, exc: Exception):
 
 
 # ---------- web mode (1.3.0): team sign-in in front of everything; see engine/studio/web.py ----------
-_WEB_OPEN = ("/login", "/api/web/login", "/api/web/reset-password", "/api/health")
+_WEB_OPEN = ("/login", "/reset", "/api/web/login", "/api/web/reset-password", "/api/health")
 # what only makes sense on a person's own computer: a file dialog there, programs there, Gemma downloaded there, the
 # Room hosted there. On the web the AI is the company's cloud account and the Room comes in a later step.
 _WEB_DESKTOP_ONLY = ("/api/ai/locate", "/api/ai/download", "/api/open-url", "/api/external/", "/api/room", "/api/cloud")
@@ -161,6 +161,15 @@ def web_login(request: Request, response: Response, body: dict = Body(...)):
                           request.client.host if request.client else "")
     response.set_cookie(web.COOKIE, sid, httponly=True, samesite="strict", path="/", secure=request.url.scheme == "https")
     return {"ok": True, "user": user}
+
+
+@app.get("/reset")
+def web_reset_page():
+    """1.3.19: the reset form's own page, linked from nowhere (Tim, 9 Dec: "This should not be listed on our public sign
+    in area"). Cloudflare only, like the reset itself."""
+    if not web.ENABLED or not web._cloud():
+        raise HTTPException(404, "Not here.")
+    return _page("reset.html")
 
 
 @app.post("/api/web/reset-password")
