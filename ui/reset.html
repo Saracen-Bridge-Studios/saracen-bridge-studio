@@ -38,8 +38,8 @@
     <p class="lede">You need the reset code from Tim or Jon. Each code sets one password.</p>
     <form id="r" autocomplete="off">
       <label class="f">Email<input id="r-email" type="text" inputmode="email" autocomplete="username" required autofocus></label>
-      <label class="f">Reset code<input id="r-code" type="password" autocomplete="off" required></label>
-      <label class="f">New password (10 characters or more)<input id="r-new" type="password" autocomplete="new-password" minlength="10" required></label>
+      <label class="f">Reset code<span style="display:flex;gap:6px;align-items:center"><input id="r-code" type="password" autocomplete="off" required style="flex:1 1 auto;min-width:0"><button type="button" class="btn sm quiet show" data-for="r-code">Show</button></span></label>
+      <label class="f">New password (10 characters or more)<span style="display:flex;gap:6px;align-items:center"><input id="r-new" type="password" autocomplete="new-password" minlength="10" required style="flex:1 1 auto;min-width:0"><button type="button" class="btn sm quiet show" data-for="r-new">Show</button></span></label>
       <div class="msg" id="r-msg" role="alert"></div>
       <button class="btn primary" type="submit">Set my new password</button>
     </form>
@@ -60,6 +60,9 @@
       location.replace("/login");
     } catch (e) { rmsg.textContent = e.message; b.disabled = false; }
   });
+  document.querySelectorAll("button.show").forEach(b => b.addEventListener("click", () => {
+    const i = document.getElementById(b.dataset.for), v = i.type === "password"; i.type = v ? "text" : "password"; b.textContent = v ? "Hide" : "Show";
+  }));
 </script>
 </body>
 </html>

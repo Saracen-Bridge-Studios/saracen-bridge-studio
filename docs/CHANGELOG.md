@@ -4,6 +4,12 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 1.3.20 (9 Dec 2026), the laptop's data loads from a "Seed" folder too
+Tim, 9 Dec: "Jon's [login isn't working either]".
+- Fixed: the laptop's zip was uploaded into a folder named "Seed"; R2's names are case-sensitive and the Studio looked only for "seed", so it started empty and no one could sign in. It now finds the folder and SaracenStudioWeb.zip whatever their capitals, or a lone .zip in that folder. (S-161)
+- Changed: the reset page has Show buttons for the reset code and the new password.
+- Tested: the seed is found as Seed/, SEED/ or seed/, with the zip in any capitals; a folder with two unnamed zips is left alone.
+
 ## 1.3.19 (9 Dec 2026), the password reset is off the public sign-in page
 Tim, 9 Dec: "This should not be listed on our public sign in area."
 - Changed: the sign-in page no longer mentions a reset (1.3.17 also showed the form open, because the page's own style overrode "hidden"). The reset form has its own page at /reset, linked from nowhere, on Cloudflare only; it still needs the reset code, checked at Cloudflare's front door, one password per code. (S-160)

@@ -95,6 +95,19 @@ def _list(path: str, tries: int = 6) -> list[str]:
     raise RuntimeError(f"R2 didn't answer ({err}); not starting rather than starting on an empty folder")
 
 
+def _seed(top: list[str]) -> tuple[str, str] | None:
+    """1.3.20: the seed folder and zip, whatever their capitals. Tim made the folder as "Seed" in R2's page, and R2 names
+    are case-sensitive, so the Studio started empty. A lone .zip in that folder is taken too, whatever it's called."""
+    folder = next((x for x in top if x.lower() == "seed/"), "")
+    if not folder:
+        return None
+    files = [x for x in _list(f"r2:{BUCKET}/{folder}") if not x.endswith("/")]
+    named = [x for x in files if x.lower() == "saracenstudioweb.zip"]
+    zips = [x for x in files if x.lower().endswith(".zip")]
+    pick = named[0] if named else (zips[0] if len(zips) == 1 else "")
+    return (folder.rstrip("/"), pick) if pick else None
+
+
 def restore() -> None:
     HOME.mkdir(parents=True, exist_ok=True)
     RESTORED.unlink(missing_ok=True)
@@ -105,10 +118,11 @@ def restore() -> None:
     if f"{PREFIX}/" in top and _list(remote()):
         rclone("copy", remote(), str(HOME), "--transfers", "16", "--retries", "5")
         log(f"restored {sum(1 for _ in HOME.rglob('*'))} items from R2")
-    elif "seed/" in top and "SaracenStudioWeb.zip" in _list(f"r2:{BUCKET}/seed"):
+    elif seed := _seed(top):
+        folder, zname = seed
         with tempfile.TemporaryDirectory() as t:
-            rclone("copy", f"r2:{BUCKET}/seed/SaracenStudioWeb.zip", t, "--retries", "5")
-            with zipfile.ZipFile(Path(t) / "SaracenStudioWeb.zip") as z:
+            rclone("copy", f"r2:{BUCKET}/{folder}/{zname}", t, "--retries", "5")
+            with zipfile.ZipFile(Path(t) / zname) as z:
                 root = _zip_root(z)
                 for m in z.infolist():
                     name = m.filename[len(root):] if root and m.filename.startswith(root) else m.filename
@@ -120,7 +134,7 @@ def restore() -> None:
                     dest.parent.mkdir(parents=True, exist_ok=True)
                     with z.open(m) as src, open(dest, "wb") as out:
                         shutil.copyfileobj(src, out)
-        log("first start: unpacked the laptop's web data from seed/SaracenStudioWeb.zip")
+        log(f"first start: unpacked the laptop's web data from {folder}/{zname}")
         RESTORED.write_text("seed")
         push()
         return
