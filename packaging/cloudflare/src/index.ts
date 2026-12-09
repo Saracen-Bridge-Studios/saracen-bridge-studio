@@ -20,6 +20,7 @@ export interface Env {
   R2_ACCESS_KEY_ID?: string;
   R2_SECRET_ACCESS_KEY?: string;
   STUDIO_RESET_CODE?: string;
+  STUDIO_VERSION?: string;
 }
 
 const PORT = 8080;
@@ -68,6 +69,7 @@ const IDLE_MS = 30 * 60 * 1000;
 
 export class Studio extends DurableObject<Env> {
   private starting: Promise<void> | null = null;
+  private current = false;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -76,8 +78,32 @@ export class Studio extends DurableObject<Env> {
     }
   }
 
+  // 1.3.18: a deploy leaves the old container running until it sleeps (it served 1.3.16 for 20 minutes after 1.3.17
+  // was deployed). The first request after a deploy compares the running Studio's version with this deploy's
+  // (STUDIO_VERSION in wrangler.jsonc) and, if they differ, stops the old one: SIGTERM first, so its last changes go
+  // up to R2, then it's removed. The new one starts and brings the data down from R2.
+  private async replaceIfOld(c: Container): Promise<void> {
+    if (this.current || !c.running || !this.env.STUDIO_VERSION) return;
+    let version = "";
+    try {
+      const r = await c.getTcpPort(PORT).fetch("http://container/api/health", { signal: AbortSignal.timeout(3000) });
+      version = String(((await r.json()) as { version?: unknown }).version ?? "");
+    } catch {
+      return;                                   // not answering yet: leave it alone
+    }
+    if (version === this.env.STUDIO_VERSION) {
+      this.current = true;
+      return;
+    }
+    const exited = c.monitor().catch(() => undefined);
+    c.signal(15);
+    await Promise.race([exited, new Promise((res) => setTimeout(res, 45000))]);
+    if (c.running) await c.destroy().catch(() => undefined);
+  }
+
   private async ready(): Promise<void> {
     const c = this.ctx.container!;
+    await this.replaceIfOld(c);
     if (!c.running) {
       const env: Record<string, string> = {
         R2_ACCOUNT_ID: this.env.R2_ACCOUNT_ID,

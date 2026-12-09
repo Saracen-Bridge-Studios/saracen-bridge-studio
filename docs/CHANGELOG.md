@@ -4,6 +4,11 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 1.3.18 (9 Dec 2026), a deploy replaces the running web Studio straight away
+Tim, 9 Dec: "Why are you taking 15 min to push this ?"
+- Fixed: after a deploy, Cloudflare kept the old Studio running until it went to sleep, so 1.3.17 wasn't served for over 20 minutes. Now the first visit after a deploy checks the running Studio's version against the deploy's; if it's older, the old one is stopped (told to save first, so its last changes go up to R2) and the new one starts. (S-159)
+- Tested: a test fails unless wrangler.jsonc's STUDIO_VERSION matches the Studio's own version, so the check can't compare against a stale number; the Worker type-checks.
+
 ## 1.3.17 (9 Dec 2026), "Forgot your password?" on the web Studio
 Tim, 9 Dec: "we need to enable to reset passwords there is no option here".
 - New: the sign-in page on Cloudflare has "Forgot your password?". You give your email, the reset code and a new password. The reset code is a setting Tim or Jon makes in Cloudflare (Workers › saracen-studio › Settings › Variables and secrets, a secret named STUDIO_RESET_CODE, at least 16 characters). Only Cloudflare's front door sees the code; each code sets one password, and every session of that person ends. Without the setting, the option says it's switched off. (S-158)
