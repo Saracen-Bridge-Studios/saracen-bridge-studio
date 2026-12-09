@@ -4,6 +4,11 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 1.3.16 (9 Dec 2026), the Cloudflare deploy runs when the deploy branch moves
+Tim, 9 Dec: "Laptop isn't an option anymore let's update the server and get it up".
+- Changed: the GitHub workflow that builds the web Studio and deploys it to Cloudflare now runs by itself whenever the cloudflare-deploy branch is updated. It could only be started by hand before, and GitHub hides a by-hand workflow that isn't on main, which we never merge into, so there was no button to press. Cloudflare's own Git connection can't see this repository from Jon's GitHub, so this workflow is the deploy route. (S-157)
+- Tested: a test reads the workflow and fails unless it deploys on a push to cloudflare-deploy and still allows a run by hand.
+
 ## 1.3.15 (3 Dec 2026), admins see everyone's projects, and the 1.3.14 audit's fixes
 Tim, 3 Dec: "jon and i have admin meaning we see everything including everyones projects that will always stay that way".
 - New: on the web, an admin (Tim or Jon) can look at any person's Library, including people whose sign-in was later removed: a "Whose Library" picker on the Library page, and a gold band on every page while looking that says whose it is, with "Back to mine". Scripts, coverage, films, files and AI history all open as that person sees them. Looking is look-only, so nothing is run, changed or removed in someone else's Library and a member's own AI key is never spent by someone else; the admin's own sign-in and AI settings stay theirs. (S-150)
