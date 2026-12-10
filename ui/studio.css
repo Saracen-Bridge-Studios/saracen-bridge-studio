@@ -1165,3 +1165,8 @@ input[type=file]::file-selector-button { height: 38px; margin-right: 12px; paddi
 .view-band .ic { display: inline-grid; place-items: center; color: #d4af37; }
 .view-band .grow { flex: 1; min-width: 0; }
 @media (max-width: 640px) { .view-band { flex-wrap: wrap; } }
+
+/* 1.3.21 (Tim, 9 Dec: the top sheet "clipping when scrolling"): the top sheet shows in full instead of in a box capped at
+   72% of the window; and Jonny steps back while you scroll so he never sits on a table you're reading. */
+.card.flush.full .scroll { max-height: none; }
+body.scrolling .jon-dock { opacity: .18; pointer-events: none; transform: translateX(18px) scale(.9); }

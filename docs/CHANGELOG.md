@@ -4,6 +4,14 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 1.3.21 (9 Dec 2026), the budget's top sheet in full, and Jonny Bravo
+Tim, 9 Dec: "scrolling through schedule and budget budget top sheet is clipping when scrolling and displaying incorrectly"; "its with johnny lets also call johnny johnny bravo on the first time you interact with him".
+- Fixed: the top sheet sat in its own box capped at about three-quarters of the window, so it was cut off mid-row while the page scrolled. It now shows in full, down to the totals. (S-162)
+- Fixed: "Lines to price" showed "[object HTMLDivElement],[object HTMLDivElement]" instead of the lines, and other budget tabs could show the word "null"; every tab now draws what it holds. (S-162)
+- Fixed: Jonny's dock and his tips sat on top of the table's right-hand column. While you scroll he fades back and lets clicks through, and a tip he's showing closes. (S-162)
+- New: the first time you meet him, Jonny introduces himself as "Jonny Bravo, but call me Jonny". (S-162)
+- Tested: a real budget built and scrolled in a browser here: the top sheet runs to its totals, Lines to price lists its lines, Jonny steps back while scrolling.
+
 ## 1.3.20 (9 Dec 2026), the laptop's data loads from a "Seed" folder too
 Tim, 9 Dec: "Jon's [login isn't working either]".
 - Fixed: the laptop's zip was uploaded into a folder named "Seed"; R2's names are case-sensitive and the Studio looked only for "seed", so it started empty and no one could sign in. It now finds the folder and SaracenStudioWeb.zip whatever their capitals, or a lone .zip in that folder. (S-161)

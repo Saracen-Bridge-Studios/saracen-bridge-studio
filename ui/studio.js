@@ -284,6 +284,17 @@ function jonDock() {
   if (JON.dock) return JON.dock;
   const dock = el("button", { type: "button", class: "jon jon-dock", "aria-label": `Ask Jonny (${navigator.platform.startsWith("Mac") ? "Command J" : "Ctrl J"})`, title: `Ask Jonny · ${navigator.platform.startsWith("Mac") ? "⌘ J" : "Ctrl J"}`, html: jonSvg(false), onclick: () => { jonHide(); askToggle(true); } });
   document.body.append(dock);
+  /* 1.3.21: while the page scrolls Jonny fades back and lets clicks through, and a tip he's showing closes, so he never
+     covers the table you're reading (Tim, 9 Dec: the top sheet clipping, "its with johnny"). */
+  const main = document.querySelector(".main");
+  if (main) {
+    let t = 0, from = main.scrollTop;
+    main.addEventListener("scroll", () => {
+      document.body.classList.add("scrolling");
+      clearTimeout(t); t = setTimeout(() => { document.body.classList.remove("scrolling"); from = main.scrollTop; }, 900);
+      if (JON.bubble && Math.abs(main.scrollTop - from) > 160) jonHide();
+    }, { passive: true });
+  }
   if (!CALM) {
     let raf = 0;
     document.addEventListener("pointermove", e => {
@@ -324,6 +335,11 @@ function goAiSetup(ev) {
 }
 document.addEventListener("click", ev => { const a = ev.target.closest && ev.target.closest('a[href="#/settings"]'); if (a) goAiSetup(ev); });
 function jonAsk(q) { jonHide(); askToggle(true); setTimeout(() => ASK.node && ASK.node.send(q), 80); }
+/* 1.3.21 (Tim, 9 Dec: "call johnny johnny bravo on the first time you interact with him"): his full name, once. */
+function jonIntro() {
+  try { if (localStorage.getItem("jonny-introduced")) return ""; localStorage.setItem("jonny-introduced", "1"); } catch (e) { return ""; }
+  return "I'm Jonny Bravo, but call me Jonny. ";
+}
 function jonOffer(type, text, action, force) {
   const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || "") || Date.now() - COACH.lastInput < 4000;
   if (!tipsOn() || ASK.open || PAL || document.hidden || JON.bubble || typing || COACH.count >= 5 || COACH.ignored >= 3 || COACH.snoozed.has(type)) return false;
@@ -333,7 +349,7 @@ function jonOffer(type, text, action, force) {
   let settled = false;
   const done = accepted => { if (settled) return; settled = true; COACH.ignored = accepted ? 0 : COACH.ignored + 1; jonHide(); };
   const b = el("div", { class: "jon-bubble", role: "status" },
-    el("div", { class: "txt" }, text),
+    el("div", { class: "txt" }, jonIntro() + text),
     el("div", { class: "acts" },
       action ? el("button", { type: "button", class: "btn sm primary", onclick: () => { done(true); action.run(); } }, action.label) : null,
       el("button", { type: "button", class: "btn sm quiet", onclick: () => { COACH.snoozed.add(type); done(false); } }, "Not now"),
@@ -529,7 +545,7 @@ function askBuild() {
       const off = !AI.connected && !(AI.cloud && AI.cloud.active && AI.cloud.active.chat);
       return put(list, el("div", { class: "ask-empty" },
         el("div", { class: "jon jon-hero", html: jonSvg(false) }),
-        el("div", { class: "hello" }, "I'm Jonny. How can I help with ", el("em", {}, "your film?")),
+        el("div", { class: "hello" }, (jonIntro() ? "I'm Jonny Bravo, but call me Jonny. " : "I'm Jonny. ") + "How can I help with ", el("em", {}, "your film?")),
         el("p", {}, "I know every tool in the Studio and Saracen Bridge's own methods, and I can see the page you're on. Ask me how to do something, what a result means, or for notes on the project."),
         off ? el("div", { class: "notice", style: "margin:6px 0 0" }, el("div", { class: "ic" }, icon("sparkle")), el("div", { class: "grow" }, el("div", {}, "No AI engine yet"), el("div", { class: "sub" }, WEB.web ? ((WEB.user || {}).role === "admin" ? "Pick Gemma or a cloud AI in Settings › AI brain." : "Add your own Claude, ChatGPT or Gemini key in Settings › AI brain.") : "Connect Gemma, or your own cloud AI, in Settings.")), el("a", { class: "btn sm", href: "#/settings" }, "Set up"))
           : el("div", { class: "sugs" }, askSuggestions().map(q => el("button", { type: "button", class: "sug", onclick: () => { input.value = q; go(); } }, icon("arrow"), q)))));
@@ -605,6 +621,9 @@ function status(t) {
 }
 const stateTag = t => { const [c, label] = status(t); return el("span", { class: "state " + c }, el("span", { class: "dot" }), label); };
 
+/* 1.3.21: Element.append() turns an array into "[object HTMLDivElement],…" and null into "null" (Tim, 9 Dec: the budget
+   "displaying incorrectly"); this flattens and skips empties. */
+function addKids(node, ...kids) { node.append(...kids.flat(Infinity).filter(k => k !== null && k !== undefined && k !== false)); return node; }
 function table(headers, rows) {
   const tb = rows instanceof HTMLTableSectionElement ? rows : el("tbody", {}, rows);
   const th = h => h.startsWith("#") && h.length > 1 ? el("th", { scope: "col", class: "num" }, h.slice(1)) : el("th", { scope: "col" }, h);
@@ -1690,29 +1709,29 @@ async function budgetPanel(box) {
       base.unknown_lines ? el("p", { class: "note PRELIMINARY" }, `PRELIMINARY: ${plural(base.unknown_lines, "line")} can't be priced from a script or the Saracen Bridge rate card (fees, negotiated roles, items the card doesn't list). They are not counted as zero. Price them under Lines to price.${base.allowance_lines ? ` ${plural(base.allowance_lines, "of them has", "of them have")} a planning allowance from the card (${money(cur, base.allowance_total)} in all), shown beside the line but kept out of the priced total until you enter a figure.` : ""}`) : el("p", { class: "note PASS" }, "Every line is priced. Still a script-only estimate: confirm with a line producer and production accountant."),
       (res.warnings || []).map(w => el("p", { class: "note " + (/no scenes/i.test(w) ? "FAIL" : "PRELIMINARY") }, w)),
       el("div", { class: "row", style: "margin:16px 0 4px" }, el("a", { class: "btn", href: `/api/runs/schedule/${pick.value}/budget.xlsx` }, icon("download"), "Download the workbook (.xlsx)")),
-      el("div", { class: "card flush", style: "margin-top:16px" }, el("h2", { style: "padding:20px 20px 0" }, `Top sheet (${cur})`),
+      el("div", { class: "card flush full", style: "margin-top:16px" }, el("h2", { style: "padding:20px 20px 0" }, `Top sheet (${cur})`),
         table(["Account", "Category", "#Lean", "#Base", "#Conservative", "#To price"], catRows)),
       detail);
     tabs(detail, [
-      [`Lines to price (${toPrice.length})`, d => d.append(toPrice.length ? [el("div", { class: "card flush" }, table(["Account", "Line", "Basis", `Amount (${cur})`], toPrice.map(priceRow))),
+      [`Lines to price (${toPrice.length})`, d => addKids(d, toPrice.length ? [el("div", { class: "card flush" }, table(["Account", "Line", "Basis", `Amount (${cur})`], toPrice.map(priceRow))),
         el("div", { class: "row", style: "margin-top:14px" }, el("button", { type: "button", class: "btn primary", onclick: ev => go(ev.currentTarget) }, icon("sparkle"), "Update the budget"))]
         : el("p", { class: "muted" }, "Nothing left to price."))],
-      ["All lines (base)", d => d.append(el("div", { class: "card flush" }, table(["Account", "Line", "#Qty", "Unit", "#Rate", "#Amount", "Status", "Basis"],
+      ["All lines (base)", d => addKids(d, el("div", { class: "card flush" }, table(["Account", "Line", "#Qty", "Unit", "#Rate", "#Amount", "Status", "Basis"],
         base.lines.map(l => el("tr", {}, el("td", { class: "mono small" }, l.account), el("td", {}, l.description, el("div", { class: "small muted" }, l.category_name)),
           el("td", { class: "num" }, l.qty === null ? "—" : fmt(l.qty, l.qty % 1 ? 1 : 0)), el("td", { class: "small" }, l.unit || ""), el("td", { class: "num" }, l.rate === null ? "—" : l.rate < 1 ? pct(l.rate) : fmt(l.rate)),
           el("td", { class: "num" }, priceable.has(lineKey(l)) ? priceInputs(l) : el("b", {}, fmt(l.amount))), el("td", {}, el("span", { class: "pill " + BSTATUS[l.status][0] }, BSTATUS[l.status][1])),
           el("td", { class: "small muted" }, [l.basis, l.note].filter(Boolean).join(" · ")))))),
         toPrice.length ? el("div", { class: "row", style: "margin-top:14px" }, el("button", { type: "button", class: "btn primary", onclick: ev => go(ev.currentTarget) }, icon("sparkle"), "Update the budget")) : null), true],
-      [`Stripboard (${res.schedule.base.shoot_days} days)`, d => d.append(el("div", { class: "card flush" }, table(["#Day", "D/N", "#Pages", "Scenes", "Locations", "#Moves", "Cast"],
+      [`Stripboard (${res.schedule.base.shoot_days} days)`, d => addKids(d, el("div", { class: "card flush" }, table(["#Day", "D/N", "#Pages", "Scenes", "Locations", "#Moves", "Cast"],
         res.stripboard.map(x => el("tr", {}, el("td", { class: "num" }, x.day), el("td", { class: "small" }, x.night ? "Night" : "Day"), el("td", { class: "num" }, x.pages),
           el("td", { class: "small" }, x.scenes.join(", ")), el("td", { class: "small" }, x.locations.join("; ")), el("td", { class: "num" }, x.moves), el("td", { class: "small muted" }, x.cast.join(", ")))))),
         el("p", { class: "muted small" }, res.schedule_source === "reasoned" ? "Base case, in the AI's reasoned order (see Shooting order). Check it with the 1st AD before relying on it."
           : res.schedule_source === "optimised" ? "Base case, in the Studio's optimised order (see Shooting order). Check it with the 1st AD before relying on it."
           : "Base case. Day scenes, then night scenes, grouped by site; day and night work never share a day, and a scene that runs over carries on the next day. A first pass for the 1st AD, not a final schedule.")), true],
-      [res.schedule_source && res.schedule_source !== "first" ? `Shooting order (${res.schedule_source} in use)` : "Shooting order", d => d.append(reasonedBox(res)), true],
-      ["Day out of days", d => d.append(el("div", { class: "card flush" }, table(["Character", "#Work days", "#First", "#Last", "#Holds"],
+      [res.schedule_source && res.schedule_source !== "first" ? `Shooting order (${res.schedule_source} in use)` : "Shooting order", d => addKids(d, reasonedBox(res)), true],
+      ["Day out of days", d => addKids(d, el("div", { class: "card flush" }, table(["Character", "#Work days", "#First", "#Last", "#Holds"],
         res.dood.map(c => el("tr", {}, el("td", {}, el("b", {}, c.name)), el("td", { class: "num" }, c.work_days), el("td", { class: "num" }, c.first), el("td", { class: "num" }, c.last), el("td", { class: "num" }, c.hold_days))))))],
-      ["Assumptions", d => d.append(el("ul", { class: "plain", style: "line-height:1.7" }, res.assumptions.map(a => el("li", {}, a))),
+      ["Assumptions", d => addKids(d, el("ul", { class: "plain", style: "line-height:1.7" }, res.assumptions.map(a => el("li", {}, a))),
         (res.labour_rules || []).length ? [el("h2", { style: "margin-top:20px" }, `Payroll rules on the Saracen Bridge ${res.jurisdiction} card`), el("p", { class: "muted small" }, "For the payroll load % (fringes)."),
           el("ul", { class: "plain small", style: "line-height:1.6" }, res.labour_rules.map(r => el("li", {}, el("b", {}, r.topic), ": ", r.rule || "", r.treatment ? ` (${r.treatment})` : "")))] : null)],
     ]);
