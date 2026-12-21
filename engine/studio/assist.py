@@ -49,7 +49,9 @@ connects to the computer hosting a production, and Cloud compute when the user s
 connection or account: never suggest waiting for traffic, checking an account or re-uploading in another format. Say \
 plainly it's a Studio fault, suggest trying once more, and if it happens again to send studio.log from the Studio's data \
 folder to whoever looks after their Studio.
-- Never refer to tools by number."""
+- Never refer to tools by number.
+- Every page has a **Report a bug** button at the top: it records the page and takes a description and screenshots. When \
+something looks broken, tell people to press it."""
 
 
 def _tool_line(t: dict, ai_on: bool) -> str:

@@ -4,6 +4,12 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 1.5.1 (21 Dec 2026), Report a bug, on every page
+Tim, 21 Dec: "i need a small button somewhere for bug report sections each page should have its own button so we know what page it was an issue and have an area where someone can type the bug and attach a scrfeenshot".
+- New: a small Report a bug button in the top bar of every page, and in Jonny's panel. It fills in the page, the open tab and the film, takes up to 5,000 characters and three screenshots (attach, paste or drop; PNG, JPEG or WebP, 10 MB each), and keeps what's typed if the box is closed. It also sends the Studio version, browser, window size and any error the page hit, and says so.
+- New: Bug reports in the menu, for admins only on the web: open and fixed, with a link to the page, the screenshots, and Mark fixed. Members see their own reports and whether they're fixed. Reports are saved with the team's files, so they're backed up with everything else. On the desktop Studio they stay on that computer.
+- Not yet: the daily email of reports to Tim and Jon (it needs a sending service). (S-166)
+
 ## 1.5.0 (21 Dec 2026), a new look: the bridge, and a lot less noise
 Tim, 21 Dec: "do a nice pass on the site and lets see if we can modernize and make it look a little clasier rule 1 on future looking sites".
 - Sign-in and Home open on a bridge drawn in fine gold lines with purple light under it (ui/brand/span.svg, an original drawing; Jon's logo is unchanged). The new-password page matches and is still unlisted.

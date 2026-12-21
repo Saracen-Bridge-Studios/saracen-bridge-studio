@@ -21,9 +21,9 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
 from . import web
-from . import agents, agreement, assist, bfi, bfiread, brandspot, budget, casting, coverage, estimates, schedreason, sales, fetch, finance, greenlight, incentive, jobs, keys, knowledge, llm, lookbook, lookups, ocr, producerfee, refdata, script, store, termsheet
+from . import agents, agreement, assist, bfi, bfiread, brandspot, budget, bugs, casting, coverage, estimates, schedreason, sales, fetch, finance, greenlight, incentive, jobs, keys, knowledge, llm, lookbook, lookups, ocr, producerfee, refdata, script, store, termsheet
 
-VERSION = "1.5.0"
+VERSION = "1.5.1"
 UI_DIR = refdata.app_root() / "ui"
 CATALOG = json.loads((refdata.app_root() / "tools" / "catalog.json").read_text(encoding="utf-8"))
 GENRES = json.loads((refdata.app_root() / "tools" / "genres.json").read_text(encoding="utf-8"))   # Tim's list (1.1.2)
@@ -417,6 +417,59 @@ async def web_import(request: Request, file: UploadFile = File(...)):
         return await run_in_threadpool(_web_call, web.import_zip, tmp)
     finally:
         tmp.unlink(missing_ok=True)
+
+
+# ---------- bug reports (1.5.1) ----------
+# Under /api/web/ so an admin looking at someone else's Library still reports, and reads, as themselves. The desktop Studio has
+# one person at it, who sees every report made there.
+def _bug_scope(request: Request) -> str | None:
+    """None: sees every report. Otherwise only this person's."""
+    u = _web_user(request)
+    return None if not web.ENABLED or u.get("role") == "admin" else u.get("email", "")
+
+
+def _bug_call(fn, *a, **k):
+    try:
+        return fn(*a, **k)
+    except bugs.BugError as e:
+        raise HTTPException(e.status, str(e)) from e
+
+
+@app.post("/api/web/bugs")
+async def bug_add(request: Request, text: str = Form(""), page: str = Form(""), link: str = Form(""), details: str = Form("{}"),
+                  shots: list[UploadFile] = File(default=[])):
+    if len(shots) > bugs.MAX_SHOTS:
+        raise HTTPException(400, f"Attach up to {bugs.MAX_SHOTS} screenshots.")
+    data = [await f.read(bugs.MAX_SHOT + 1) for f in shots]
+    try:
+        d = json.loads(details)
+    except ValueError:
+        d = {}
+    r = await run_in_threadpool(_bug_call, bugs.add, text, page, link, d if isinstance(d, dict) else {}, data, _web_user(request), VERSION)
+    return {"id": r["id"]}
+
+
+@app.get("/api/web/bugs")
+def bug_list(request: Request):
+    scope = _bug_scope(request)
+    rows = bugs.listing(scope)
+    return {"reports": rows, "all": scope is None, "open": sum(1 for r in rows if r["status"] == "open")}
+
+
+@app.put("/api/web/bugs/{rid}")
+def bug_status(rid: str, request: Request, body: dict = Body(...)):
+    if web.ENABLED:
+        _web_admin(request)
+    return _bug_call(bugs.set_status, rid, str(body.get("status", "")), _web_user(request).get("name", ""))
+
+
+@app.get("/api/web/bugs/{rid}/shot/{n}")
+def bug_shot(rid: str, n: int, request: Request):
+    scope = _bug_scope(request)
+    if scope is not None and _bug_call(bugs.get, rid).get("email") != scope:
+        raise HTTPException(404, "That report isn't there any more.")
+    path, mime = _bug_call(bugs.shot, rid, n)
+    return FileResponse(path, media_type=mime, headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store"})
 
 
 # ---------- shell ----------

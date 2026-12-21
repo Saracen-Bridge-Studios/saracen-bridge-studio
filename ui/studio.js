@@ -40,6 +40,7 @@ function errBox(e) { return el("div", { class: "err" }, String(e.message || e));
 
 /* ---------------- icons: one family, 1.5 stroke, round caps, 24 grid ---------------- */
 const ICONS = {
+  bug: "M8.5 8.5a3.5 3.5 0 0 1 7 0M7.5 11a2.5 2.5 0 0 1 2.5-2.5h4a2.5 2.5 0 0 1 2.5 2.5v4.5a4.5 4.5 0 0 1-9 0zM12 12v8M9 5.5 7.5 3.5M15 5.5l1.5-2M7.5 13H4M20 13h-3.5M7.7 17 5 19M16.3 17l2.7 2M7.6 10 5 8M16.4 10 19 8",
   home: "M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z",
   coverage: "M7 3h7l4 4v14H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v4h4M9.5 11h6M9.5 14.5h6M9.5 18h3.5",
   lookbook: "M3.5 6.5h12v12h-12zM8.5 3.5h12v12M3.5 15l3.5-3.5 3 3 2-2 3.5 3.5",
@@ -491,6 +492,7 @@ function askBuild() {
   const head = el("div", { class: "ask-head" },
     el("span", { class: "jon jon-avatar", html: jonSvg(true) }),
     el("div", { class: "grow" }, el("div", { class: "ttl" }, "Ask Jonny"), el("div", { class: "sub" })),
+    el("button", { type: "button", class: "icon-btn", title: "Report a bug on this page", "aria-label": "Report a bug on this page", onclick: reportBug }, icon("bug")),
     el("button", { type: "button", class: "icon-btn", title: "New conversation", "aria-label": "New conversation", onclick: () => { if (ASK.busy) ASK.busy.abort(); ASK.msgs = []; draw(); } }, icon("trash")),
     el("button", { type: "button", class: "icon-btn", title: "Close (Esc)", "aria-label": "Close", onclick: () => askToggle(false) }, icon("x")));
   const box = el("aside", { class: "ask", "aria-label": "Ask Jonny", "aria-hidden": "true" }, head, list,
@@ -653,7 +655,7 @@ function buildNav(route) {
   put(nav, link("#/", "Home", "home"),
     CAT.groups.map(g => [el("div", { class: "grp" }, g), CAT.tools.filter(t => t.group === g && t.menu !== false).map(t => link(`#/tool/${t.id}`, t.name, ICONS[t.id] ? t.id : "file"))]),
     el("div", { class: "grp" }, "Studio"), WEB.web ? null : link("#/room", "Room", "users", typeof roomBadge === "function" ? roomBadge() : null),
-    link("#/library", "Library", "library"), link("#/settings", "Settings", "settings"));
+    link("#/library", "Library", "library"), seesBugs() ? link("#/bugs", "Bug reports", "bug", BUGS_OPEN || null) : null, link("#/settings", "Settings", "settings"));
   /* on a short window the rail scrolls: keep the page you're on in view (1.2.1) */
   const cur = nav.querySelector('[aria-current="page"]');
   requestAnimationFrame(() => { if (cur) cur.scrollIntoView({ block: "nearest" }); navFade(); });
@@ -733,11 +735,14 @@ async function checkNewVersion() {
     el("button", { type: "button", class: "btn sm primary", onclick: () => location.reload() }, "Reload now")));
 }
 let JOBS_ACTIVE = 0;
+let CRUMBS = ["Studio"];
 function topbar(crumbs) {
+  CRUMBS = crumbs;
   const bar = document.getElementById("topbar");
   put(bar, el("div", { class: "crumbs" }, crumbs.map((c, i) => [i ? el("span", { class: "sep" }, "/") : null, i === crumbs.length - 1 ? el("b", {}, c) : el("span", {}, c)])),
     el("button", { type: "button", class: "search-trigger", onclick: openPalette, "aria-label": `Search (${navigator.platform.startsWith("Mac") ? "Command K" : "Ctrl K"})` }, icon("search"), el("span", {}, "Search tools, scripts, actions"), el("kbd", {}, navigator.platform.startsWith("Mac") ? "⌘ K" : "Ctrl K")),
     el("div", { class: "top-actions" },
+      el("button", { type: "button", class: "bug-btn", onclick: reportBug, title: `Report a bug on this page (${crumbs[crumbs.length - 1]})`, "aria-label": "Report a bug on this page" }, icon("bug"), el("span", {}, "Report a bug")),
       el("a", { class: "icon-btn", href: "#/work", title: JOBS_ACTIVE ? `${plural(JOBS_ACTIVE, "AI job")} running or waiting. Open to see or stop them.` : "AI work", "aria-label": "AI work" }, icon("reel"), JOBS_ACTIVE ? el("span", { class: "badge" }, JOBS_ACTIVE) : null),
       el("a", { class: "icon-btn", href: "#/library", title: "Library", "aria-label": "Library" }, icon("library")),
       el("a", { class: "icon-btn", href: "#/settings", title: "Settings", "aria-label": "Settings" }, icon("settings"))));
@@ -865,7 +870,9 @@ async function route() {
     if (kind === "library") return await library(a);
     if (kind === "work") return await workPage();
     if (kind === "removed") return await removedPage();
+    if (kind === "bugs") return await bugsPage();
     if (kind === "settings") return await settings();
+    if (kind === "room" && WEB.web) topbar(["Studio", "Room"]);
     if (kind === "room") return WEB.web ? put(app(), el("h1", {}, "The Room"), el("p", { class: "lede" }, "The Room comes to the web version in a later step. For now it runs in the desktop Studio and the iPhone app.")) : await roomRoute(a, b);
     if (kind === "run") return await runView(a, b);
     await home();
@@ -3062,6 +3069,116 @@ async function library(only) {
     el("div", { class: "row", style: "margin:22px 0 18px" }, whose, q, tsel), list, more, tools);
   await load(true);
 }
+/* ---------------- bug reports (1.5.1) ----------------
+   Tim, 21 Dec: "each page should have its own button so we know what page it was an issue and have an area where someone can type
+   the bug and attach a scrfeenshot". The button is in every page's top bar; the page, tab and film are filled in for you. */
+const MISHAPS = [];                       /* the last few errors the page itself hit, sent with a report */
+const noteMishap = m => { MISHAPS.push(String(m || "").slice(0, 180)); if (MISHAPS.length > 3) MISHAPS.shift(); };
+addEventListener("error", e => { if (e.message) noteMishap(`${e.message} (${String(e.filename || "").split("/").pop().split("?")[0]}:${e.lineno})`); });
+addEventListener("unhandledrejection", e => noteMishap((e.reason && e.reason.message) || e.reason));
+let BUG_DRAFT = { text: "", shots: [] }, BUG_OPEN = false, BUGS_OPEN = 0;
+const seesBugs = () => !WEB.web || (WEB.user || {}).role === "admin";
+async function countBugs() {
+  if (!seesBugs()) return;
+  try { BUGS_OPEN = (await api.get("/api/web/bugs")).open; } catch (e) { return; }
+  const a = document.querySelector('nav a[href="#/bugs"]'); if (!a) return;
+  a.querySelector(".n")?.remove(); if (BUGS_OPEN) a.append(el("span", { class: "n" }, BUGS_OPEN));
+}
+function bugPage() {
+  const tab = [...document.querySelectorAll("#app .tabs button[aria-pressed=true]")].find(b => !b.closest(".tabs").querySelector(".lbl"));
+  return [...CRUMBS.filter((c, i) => i || CRUMBS.length === 1 || c !== "Studio"), tab && location.hash !== "#/bugs" ? [...tab.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join("").trim() : null].filter(Boolean).join(" / ");
+}
+function reportBug() {
+  if (BUG_OPEN) return;
+  BUG_OPEN = true;
+  const page = bugPage(), link = location.hash || "#/", prev = document.activeElement, d = BUG_DRAFT;
+  const text = el("textarea", { rows: 6, maxlength: 5000, placeholder: "What did you do, and what happened?", "aria-label": "What went wrong" });
+  text.value = d.text;
+  const file = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp", multiple: true, hidden: true });
+  const shots = el("div", { class: "bug-shots" }), msg = el("div", { class: "bug-msg", role: "alert" });
+  const drop = el("button", { type: "button", class: "bug-drop", onclick: () => file.click() }, icon("upload"), el("span", {}, "Attach a screenshot"), el("small", {}, "or paste one, or drop it here"));
+  const send = el("button", { type: "button", class: "btn primary" }, "Send report");
+  const drawShots = () => { put(shots, d.shots.map(s => el("span", { class: "bug-shot" }, el("img", { src: s.url, alt: s.file.name || "Screenshot" }),
+    el("button", { type: "button", title: "Remove this screenshot", "aria-label": "Remove this screenshot", onclick: () => { URL.revokeObjectURL(s.url); d.shots = d.shots.filter(x => x !== s); drawShots(); } }, icon("x")))));
+    drop.hidden = d.shots.length >= 3; };
+  const take = files => {
+    msg.textContent = "";
+    for (const f of files) {
+      if (!/^image\/(png|jpeg|webp)$/.test(f.type)) { msg.textContent = "A screenshot has to be a PNG, JPEG or WebP picture."; continue; }
+      if (f.size > 10 * 1024 * 1024) { msg.textContent = "That picture is over 10 MB. Attach a smaller one."; continue; }
+      if (d.shots.length >= 3) { msg.textContent = "Up to three screenshots per report."; break; }
+      d.shots.push({ file: f, url: URL.createObjectURL(f) });
+    }
+    drawShots();
+  };
+  file.addEventListener("change", () => { take(file.files); file.value = ""; });
+  const box = el("div", { class: "modal bug-modal", role: "dialog", "aria-modal": "true", "aria-label": "Report a bug" },
+    el("h3", {}, "Report a bug"),
+    el("p", { class: "bug-page" }, "Page: ", el("b", {}, page)),
+    text, shots, drop, file, msg,
+    el("p", { class: "small muted" }, WEB.web ? "Goes to Tim and Jon with your name, this page, the Studio version, your browser and window size, and any error the page hit."
+      : "Saved in Bug reports on this computer, with this page, the Studio version, window size and any error the page hit. It isn't sent anywhere."),
+    el("div", { class: "actions" }, el("button", { type: "button", class: "btn", onclick: () => close() }, "Cancel"), send));
+  if (!WEB.web) send.textContent = "Save report";
+  const scrim = el("div", { class: "scrim" }, box);       /* a stray click outside doesn't close it: what's typed is kept either way */
+  const close = () => { d.text = text.value; BUG_OPEN = false; document.removeEventListener("keydown", onKey, true); scrim.remove(); prev && prev.focus && prev.focus(); };
+  const onKey = e => {
+    if (e.key === "Escape") { e.stopPropagation(); close(); }
+    else if (e.key === "Tab") {                            /* keep Tab inside the box */
+      const f = [...box.querySelectorAll("button:not([hidden]):not(:disabled), textarea")], first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }
+  };
+  box.addEventListener("paste", e => { const f = [...(e.clipboardData || {}).files || []]; if (f.length) { e.preventDefault(); take(f); } });
+  scrim.addEventListener("dragover", e => { e.preventDefault(); box.classList.add("over"); });
+  scrim.addEventListener("dragleave", e => { if (!scrim.contains(e.relatedTarget)) box.classList.remove("over"); });
+  scrim.addEventListener("drop", e => { e.preventDefault(); e.stopPropagation(); box.classList.remove("over"); take(e.dataTransfer.files); });
+  send.addEventListener("click", async () => {
+    if (!text.value.trim()) { msg.textContent = "Say what went wrong first."; text.focus(); return; }
+    const fd = new FormData();
+    fd.append("text", text.value); fd.append("page", page); fd.append("link", link);
+    fd.append("details", JSON.stringify({ Browser: navigator.userAgent, Window: `${innerWidth} × ${innerHeight}`, ...(MISHAPS.length ? { "Page errors": MISHAPS.join(" | ") } : {}) }));
+    d.shots.forEach(s => fd.append("shots", s.file, s.file.name || "screenshot"));
+    send.disabled = true; msg.textContent = "";
+    try {
+      await api.form("/api/web/bugs", fd);
+      d.shots.forEach(s => URL.revokeObjectURL(s.url)); text.value = ""; BUG_DRAFT = { text: "", shots: [] };
+      close(); BUG_DRAFT.text = ""; MISHAPS.length = 0; countBugs();
+      toast("ok", WEB.web ? "Report sent" : "Report saved", el("a", { href: "#/bugs" }, seesBugs() ? "Open Bug reports" : "See your reports"));
+      if (location.hash === "#/bugs") route();
+    } catch (e) { msg.textContent = e.message; send.disabled = false; }
+  });
+  document.addEventListener("keydown", onKey, true);
+  drawShots(); document.body.append(scrim); text.focus();
+}
+let BUG_SHOW = "open";
+async function bugsPage() {
+  topbar(["Studio", "Bug reports"]);
+  const list = el("div", {}), tabs = el("div", { class: "tabs", role: "group", "aria-label": "Which reports" });
+  let r;
+  const draw = () => {
+    const n = { open: r.reports.filter(x => x.status === "open").length, fixed: r.reports.filter(x => x.status === "fixed").length };
+    put(tabs, [["open", "Open"], ["fixed", "Fixed"]].map(([k, l]) => el("button", { type: "button", "aria-pressed": String(BUG_SHOW === k), onclick: () => { BUG_SHOW = k; draw(); } }, `${l} (${n[k]})`)));
+    const rows = r.reports.filter(x => x.status === BUG_SHOW);
+    put(list, rows.length ? rows.map(card) : el("p", { class: "muted", style: "margin-top:22px" }, BUG_SHOW === "open" ? "No open reports. The Report a bug button at the top of any page adds one." : "Nothing has been marked fixed yet."));
+  };
+  const card = x => el("article", { class: "card bug-card" },
+    el("div", { class: "bug-top" }, x.link ? el("a", { class: "bug-where", href: x.link }, x.page) : el("span", { class: "bug-where" }, x.page),
+      r.all ? el("button", { type: "button", class: "btn sm", onclick: async ev => {
+        ev.target.disabled = true;
+        try { Object.assign(x, await api.put(`/api/web/bugs/${x.id}`, { status: x.status === "open" ? "fixed" : "open" })); draw(); countBugs(); }
+        catch (e) { toast("bad", "Couldn't change it", e.message); ev.target.disabled = false; } } }, x.status === "open" ? "Mark fixed" : "Open again") : null),
+    el("p", { class: "bug-text" }, x.text),
+    x.shots.length ? el("div", { class: "bug-shots" }, x.shots.map((s, i) => el("a", { class: "bug-shot", href: `/api/web/bugs/${x.id}/shot/${i + 1}`, target: "_blank", rel: "noopener" },
+      el("img", { src: `/api/web/bugs/${x.id}/shot/${i + 1}`, alt: `Screenshot ${i + 1}`, loading: "lazy" })))) : null,
+    el("p", { class: "small muted" }, [x.name || x.email, new Date(x.created).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }), `version ${x.version}`,
+      x.closed ? `fixed${x.closed_by ? ` by ${x.closed_by}` : ""} ${ago(x.closed)}` : null].filter(Boolean).join(", ")),
+    el("details", { class: "small muted" }, el("summary", {}, "Technical details"), Object.entries(x.details || {}).map(([k, v]) => el("div", {}, `${k}: ${v}`))));
+  r = await api.get("/api/web/bugs");
+  put(app(), el("h1", {}, r.all ? "Bug reports" : "Your bug reports"),
+    el("p", { class: "lede" }, r.all ? (WEB.web ? "What the team has reported, newest first. Only admins see this list." : "Reports made on this computer, newest first.") : "What you've reported, and what's been fixed."), tabs, list);
+  draw();
+}
 /* Removed items: put one back, or delete for good (the only place the Studio erases saved work) */
 async function removedPage() {
   topbar(["Studio", "Library", "Removed items"]);
@@ -3583,6 +3700,7 @@ function displayCard() {
     const beat = () => fetch("/api/heartbeat", { method: "POST" }).catch(() => {});
     beat(); setInterval(beat, 30000);
     setInterval(pollJobs, 8000); pollJobs();
+    countBugs(); setInterval(countBugs, 60000);
     setInterval(checkNewVersion, 60000);       /* 1.3.5: a newer Studio on the server: offer a reload that gets it */
     setInterval(dlWatch, 3000);
     COACH.started = true; coachStart();
