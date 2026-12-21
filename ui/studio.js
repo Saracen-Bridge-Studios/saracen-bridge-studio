@@ -473,27 +473,45 @@ function mdLite(text) {
   return out.join("");
 }
 function askSuggestions() {
-  const h = location.hash || "#/", [, kind, a] = h.split("/"), t = kind === "tool" ? toolById(a) : null;
-  if (t) return [`Walk me through ${t.name}, step by step`, `What do I need before I use ${t.name}?`, "Explain what's on this page"];
-  if (kind === "run") return ["Explain this result in plain English", "What should I do next with this?", "What are the weak spots here?"];
-  return ["I have a new script. Where do I start?", "How does the incentive calculator work?", "Help me sharpen my logline"];
+  const h = location.hash || "#/", [, kind, a] = h.split("/"), t = kind === "tool" || kind === "run" ? toolById(a) : null;
+  if (kind === "tool" && t) return [`Walk me through ${t.name}, step by step`, `What do I need before I use ${t.name}?`, "Explain what's on this page"];
+  if (kind === "run") return a === "schedule" ? ["Where is most of the money going?", "How could we lose a shooting day?", "What should I check before I send this out?"]
+    : a === "coverage" ? ["What are the three things to fix first?", "Who is the audience for this?", "Give me a sharper logline"]
+    : ["Explain this result in plain English", "What should I do next with this?", "What are the weak spots here?"];
+  if (kind === "library") return ["What can I do with a script I've already read?", "How do I get something back that I removed?"];
+  if (kind === "settings") return ["Which AI brain should I use?", "What stays private, and what leaves the Studio?"];
+  return ["I have a new script. Where do I start?", "How much can I get back for filming abroad?", "Help me sharpen my logline"];
+}
+/* after an answer: ways to go on, and what to do when it isn't right (1.6.0) */
+const askFollowUps = () => ["Make that shorter", "Give me that as steps", ...askSuggestions().filter(q => !ASK.msgs.some(m => m.content === q)).slice(0, 1)];
+const askKey = () => `jonny-chat:${(WEB.user || {}).email || "local"}`;
+/* the conversation lives as long as this browser tab, so a reload or an update doesn't wipe it; signing out does */
+function askSave() {
+  try { const keepers = ASK.msgs.filter(m => !m.live && !m.error).slice(-30).map(({ role, content, sources, cloud }) => ({ role, content, sources, cloud }));
+    keepers.length ? sessionStorage.setItem(askKey(), JSON.stringify(keepers)) : sessionStorage.removeItem(askKey()); } catch (e) { /* storage is off: the chat just isn't kept */ }
+}
+function askLoad() { try { ASK.msgs = JSON.parse(sessionStorage.getItem(askKey()) || "[]"); } catch (e) { ASK.msgs = []; } }
+async function readSource(x) {
+  try { const r = await api.get(`/api/assist/source?doc=${encodeURIComponent(x.doc)}&seq=${x.seq}`); if (r.title !== x.title) throw new Error("The documents have been updated since this answer. Ask again.");
+    await modal({ icon: "doc", title: r.title, body: [el("p", { class: "small muted" }, r.heading), el("div", { class: "src-text", html: mdLite(r.text) })], actions: [["Close", true, true]] }); }
+  catch (e) { toast("bad", "Couldn't open that", e.message); }
 }
 function askEngineLine() {
   const c = AI.cloud || {};
   if (c.active && c.active.chat) return el("span", { class: "eng cloud" }, el("span", { class: "tag" }, "Cloud"), `${c.name} · ${c.model}`);
-  if (AI.connected) return el("span", { class: "eng", title: AI.description || "" }, el("span", { class: "dot ok" }), "Local compute · on this computer");
+  if (AI.connected) return el("span", { class: "eng", title: AI.description || "" }, el("span", { class: "dot ok" }), WEB.web ? "The company's own AI" : "Local compute · on this computer");
   return el("span", { class: "eng" }, el("span", { class: "dot warn" }), "No AI engine connected");
 }
 function askBuild() {
   const list = el("div", { class: "ask-list", role: "log", "aria-live": "polite" });
   const input = el("textarea", { rows: 1, placeholder: "Ask about this page, a tool, or your film…", "aria-label": "Message" });
   const send = el("button", { type: "button", class: "ask-send", "aria-label": "Send" }, icon("send"));
-  const share = el("button", { type: "button", class: "ask-share", "aria-pressed": "true", title: "Let Jonny read the page you're on" }, icon("eye"), el("span", {}, "Reads this page"));
+  const share = el("button", { type: "button", class: "ask-share", "aria-pressed": "true", title: "Let Jonny read the page you're on, and the saved result you have open" }, icon("eye"), el("span", {}, "Reads this page"));
   const head = el("div", { class: "ask-head" },
     el("span", { class: "jon jon-avatar", html: jonSvg(true) }),
     el("div", { class: "grow" }, el("div", { class: "ttl" }, "Ask Jonny"), el("div", { class: "sub" })),
     el("button", { type: "button", class: "icon-btn", title: "Report a bug on this page", "aria-label": "Report a bug on this page", onclick: reportBug }, icon("bug")),
-    el("button", { type: "button", class: "icon-btn", title: "New conversation", "aria-label": "New conversation", onclick: () => { if (ASK.busy) ASK.busy.abort(); ASK.msgs = []; draw(); } }, icon("trash")),
+    el("button", { type: "button", class: "icon-btn", title: "New conversation", "aria-label": "New conversation", onclick: () => { if (ASK.busy) ASK.busy.abort(); ASK.msgs = []; askSave(); draw(); } }, icon("trash")),
     el("button", { type: "button", class: "icon-btn", title: "Close (Esc)", "aria-label": "Close", onclick: () => askToggle(false) }, icon("x")));
   const box = el("aside", { class: "ask", "aria-label": "Ask Jonny", "aria-hidden": "true" }, head, list,
     el("div", { class: "ask-compose" }, el("div", { class: "field" }, input, send), el("div", { class: "meta" }, share, el("span", { class: "hint" }, "Enter to send · Shift+Enter new line"))));
@@ -514,10 +532,10 @@ function askBuild() {
     if (m.role === "user") return (m._el = el("div", { class: "msg me" }, m.content));
     const tag = el("span", { class: "tag", style: "display:none" }, "Cloud"), wait = el("span", { class: "wait" });
     const done = el("div", { class: "done" }), tail = el("p", { class: "tail" }), status = el("div", { class: "writing" });
-    const srcs = el("div", {});
-    m._parts = { tag, wait, done, tail, status, srcs, shown: null };
+    const srcs = el("div", {}), acts = el("div", { class: "msg-acts" });
+    m._parts = { tag, wait, done, tail, status, srcs, acts, shown: null };
     return (m._el = el("div", { class: "msg ai" }, el("div", { class: "who" }, el("span", { class: "jon jon-mini", html: jonSvg(true) }), "Jonny", tag, wait),
-      el("div", { class: "body" }, done, tail), status, srcs));
+      el("div", { class: "body" }, done, tail), status, srcs, acts));
   };
   const plainTail = t => /^\s*(```|\|)/.test(t) ? "" : t.replace(/^\s*[-*]\s+/, "• ").replace(/\*|__|`/g, "").replace(/^\s*#+\s*/, "").replace(/\[([^\]]*)\]\([^)]*\)?/g, "$1").replace(/\[([^\]]*)$/, "$1");
   const paint = m => {
@@ -536,8 +554,20 @@ function askBuild() {
       return;
     }
     setDone(mdLite(m.content || "")); p.tail.textContent = ""; p.status.textContent = "";
-    if (m.sources && m.sources.length && !p.srcs.childNodes.length) put(p.srcs, el("div", { class: "srcs" }, el("span", { class: "lbl" }, "From Saracen Bridge's documents"),
-      [...new Set(m.sources.map(x => x.title))].slice(0, 4).map(t => el("span", { class: "src", title: t }, icon("doc"), t))));
+    if (m.sources && m.sources.length && !p.srcs.childNodes.length) {
+      /* say which he used, by whether the answer names it; otherwise only where he looked */
+      const one = m.sources.filter((x, i) => m.sources.findIndex(y => y.title === x.title) === i), low = (m.content || "").toLowerCase();
+      const used = one.filter(x => low.includes(x.title.toLowerCase())), show = (used.length ? used : one).slice(0, 4);
+      put(p.srcs, el("div", { class: "srcs" }, el("span", { class: "lbl" }, used.length ? "From Saracen Bridge's documents" : "Where Jonny looked"),
+        show.map(x => seesBugs() && x.doc != null ? el("button", { type: "button", class: "src", title: `Read: ${x.title}`, onclick: () => readSource(x) }, icon("doc"), x.title) : el("span", { class: "src", title: x.title }, icon("doc"), x.title))));
+    }
+    const last = ASK.msgs[ASK.msgs.length - 1] === m && !ASK.busy, i = ASK.msgs.indexOf(m), asked = i > 0 ? ASK.msgs[i - 1].content : "";
+    if (p.last === last) return;
+    p.last = last;
+    put(p.acts, el("div", { class: "row-acts" },
+      el("button", { type: "button", class: "act", onclick: async () => { try { await navigator.clipboard.writeText(m.content); toast("ok", "Copied"); } catch (e) { toast("bad", "Couldn't copy it", "Select the text and copy it instead."); } } }, "Copy"),
+      el("button", { type: "button", class: "act", onclick: () => reportBug({ text: `Jonny's answer wasn't right.\n\nWhat's wrong with it: \n\nI asked: ${asked.slice(0, 900)}\n\nHe said: ${m.content.slice(0, 2600)}`, at: "What's wrong with it: " }) }, "Not right?")),
+      last ? el("div", { class: "sugs next" }, askFollowUps().map(q => el("button", { type: "button", class: "sug", onclick: () => { input.value = q; go(); } }, q))) : null);
   };
   const nearBottom = () => list.scrollHeight - list.scrollTop - list.clientHeight < 80;
   const draw = () => {
@@ -548,7 +578,7 @@ function askBuild() {
       return put(list, el("div", { class: "ask-empty" },
         el("div", { class: "jon jon-hero", html: jonSvg(false) }),
         el("div", { class: "hello" }, (jonIntro() ? "I'm Jonny Bravo, but call me Jonny. " : "I'm Jonny. ") + "How can I help with ", el("em", {}, "your film?")),
-        el("p", {}, "I know every tool in the Studio and Saracen Bridge's own methods, and I can see the page you're on. Ask me how to do something, what a result means, or for notes on the project."),
+        el("p", {}, "I know every tool in the Studio and Saracen Bridge's own methods. Open a film's schedule, budget or coverage and I can read the whole result. Ask me how to do something, what a figure means, or for notes."),
         off ? el("div", { class: "notice", style: "margin:6px 0 0" }, el("div", { class: "ic" }, icon("sparkle")), el("div", { class: "grow" }, el("div", {}, "No AI engine yet"), el("div", { class: "sub" }, WEB.web ? ((WEB.user || {}).role === "admin" ? "Pick Gemma or a cloud AI in Settings › AI brain." : "Add your own Claude, ChatGPT or Gemini key in Settings › AI brain.") : "Connect Gemma, or your own cloud AI, in Settings.")), el("a", { class: "btn sm", href: "#/settings" }, "Set up"))
           : el("div", { class: "sugs" }, askSuggestions().map(q => el("button", { type: "button", class: "sug", onclick: () => { input.value = q; go(); } }, icon("arrow"), q)))));
     }
@@ -592,10 +622,10 @@ function askBuild() {
       if (e.name === "AbortError") { reply.content += reply.content ? "\n\n*Stopped.*" : "*Stopped.*"; }
       else reply.error = e.message + (/settings|key|engine/i.test(e.message) ? "\n\n[Open Settings](#/settings)" : "");
     } finally {
-      clearTimeout(slow); reply.live = false; reply.waiting = null; ASK.busy = null; jonMood(reply.error ? "concern" : null, reply.error ? 2500 : 0); draw(); input.focus();
+      clearTimeout(slow); reply.live = false; reply.waiting = null; ASK.busy = null; askSave(); jonMood(reply.error ? "concern" : null, reply.error ? 2500 : 0); draw(); input.focus();
     }
   }
-  document.body.append(box);
+  document.body.append(box); askLoad();
   ASK.node = { box, draw, input, send: q => { input.value = q; grow(); go(); } };
   return ASK.node;
 }
@@ -680,7 +710,7 @@ function webFoot(foot) {
     el("div", { class: "ver" }, el("span", {}, VERSION ? `v${VERSION}` : ""),
       el("span", { class: "privacy on", role: "status", title: "Signed in over a secure connection to your company's server." }, el("i", { class: "lamp", "aria-hidden": "true" }), "Team · secure")));
 }
-async function webSignOut() { await api.post("/api/web/logout", {}).catch(() => {}); location.href = "/login"; }
+async function webSignOut() { try { sessionStorage.removeItem(askKey()); } catch (e) { /* off */ } await api.post("/api/web/logout", {}).catch(() => {}); location.href = "/login"; }
 function engineChip() {
   /* Tim, 13 Oct: no model names here. Local compute (this computer) or cloud compute (the user's own AI account), one click apart. */
   const foot = document.getElementById("side-foot");
@@ -715,7 +745,7 @@ async function setCompute(on) {
     return;
   }
   if (on && !(await modal({ icon: "cloud", title: `Switch to cloud compute (${c.name})?`,
-    body: ["What you ask Jonny, and the page you're on, goes to your cloud AI account and is billed to it. Scripts go too only if you ticked Writing tools in Settings.",
+    body: ["What you ask Jonny, the page you're on and any saved result open on it go to your cloud AI account and are billed to it. Scripts go too only if you ticked Writing tools in Settings.",
       "Switch back to Local compute at any time."], actions: [["Stay local", false], ["Use cloud", true, true]] }))) return;
   try {
     await api.put("/api/cloud", { provider: c.provider, enabled: on });
@@ -3088,12 +3118,13 @@ function bugPage() {
   const tab = [...document.querySelectorAll("#app .tabs button[aria-pressed=true]")].find(b => !b.closest(".tabs").querySelector(".lbl"));
   return [...CRUMBS.filter((c, i) => i || CRUMBS.length === 1 || c !== "Studio"), tab && location.hash !== "#/bugs" ? [...tab.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join("").trim() : null].filter(Boolean).join(" / ");
 }
-function reportBug() {
+function reportBug(pre) {
   if (BUG_OPEN) return;
   BUG_OPEN = true;
-  const page = bugPage(), link = location.hash || "#/", prev = document.activeElement, d = BUG_DRAFT;
+  const filled = pre && pre.text ? pre : null;             /* a click passes its event; Jonny passes the answer */
+  const page = filled ? `Jonny, on ${bugPage()}` : bugPage(), link = location.hash || "#/", prev = document.activeElement, d = BUG_DRAFT;
   const text = el("textarea", { rows: 6, maxlength: 5000, placeholder: "What did you do, and what happened?", "aria-label": "What went wrong" });
-  text.value = d.text;
+  text.value = filled ? filled.text : d.text;
   const file = el("input", { type: "file", accept: "image/png,image/jpeg,image/webp", multiple: true, hidden: true });
   const shots = el("div", { class: "bug-shots" }), msg = el("div", { class: "bug-msg", role: "alert" });
   const drop = el("button", { type: "button", class: "bug-drop", onclick: () => file.click() }, icon("upload"), el("span", {}, "Attach a screenshot"), el("small", {}, "or paste one, or drop it here"));
@@ -3121,7 +3152,7 @@ function reportBug() {
     el("div", { class: "actions" }, el("button", { type: "button", class: "btn", onclick: () => close() }, "Cancel"), send));
   if (!WEB.web) send.textContent = "Save report";
   const scrim = el("div", { class: "scrim" }, box);       /* a stray click outside doesn't close it: what's typed is kept either way */
-  const close = () => { d.text = text.value; BUG_OPEN = false; document.removeEventListener("keydown", onKey, true); scrim.remove(); prev && prev.focus && prev.focus(); };
+  const close = () => { if (!filled) d.text = text.value; BUG_OPEN = false; document.removeEventListener("keydown", onKey, true); scrim.remove(); prev && prev.focus && prev.focus(); };
   const onKey = e => {
     if (e.key === "Escape") { e.stopPropagation(); close(); }
     else if (e.key === "Tab") {                            /* keep Tab inside the box */
@@ -3150,6 +3181,7 @@ function reportBug() {
   });
   document.addEventListener("keydown", onKey, true);
   drawShots(); document.body.append(scrim); text.focus();
+  if (filled) { const i = text.value.indexOf(filled.at) + filled.at.length; text.setSelectionRange(i, i); text.scrollTop = 0; }
 }
 let BUG_SHOW = "open";
 async function bugsPage() {
@@ -3602,7 +3634,7 @@ async function cloudCard() {
   };
   sw.addEventListener("click", async () => {
     const on = !c.enabled;
-    if (on && !(await modal({ icon: "cloud", title: "Send questions to the cloud?", body: [`With this on, what you ask Jonny${writing.checked ? ", and scripts sent for coverage," : ""} goes to ${c.providers[prov].maker} under your own account and is billed to it. The page you're on goes too, unless you switch off "Reads this page" in the chat.`, "Gemma on this computer stays available: switch this off at any time."], actions: [["Keep it local", false], ["Turn on", true, true]] }))) return;
+    if (on && !(await modal({ icon: "cloud", title: "Send questions to the cloud?", body: [`With this on, what you ask Jonny${writing.checked ? ", and scripts sent for coverage," : ""} goes to ${c.providers[prov].maker} under your own account and are billed to it. The page you're on goes too, unless you switch off "Reads this page" in the chat.`, "Gemma on this computer stays available: switch this off at any time."], actions: [["Keep it local", false], ["Turn on", true, true]] }))) return;
     if (await save({ enabled: on })) toast(on ? "ai" : "ok", on ? `Cloud AI on: ${c.providers[c.provider].name}` : "Cloud AI off", on ? `Model ${c.model}. Answers are marked Cloud.` : "Everything runs on this computer again.");
   });
   card.append(

@@ -23,7 +23,7 @@ from starlette.concurrency import run_in_threadpool
 from . import web
 from . import agents, agreement, assist, bfi, bfiread, brandspot, budget, bugs, casting, coverage, estimates, schedreason, sales, fetch, finance, greenlight, incentive, jobs, keys, knowledge, llm, lookbook, lookups, ocr, producerfee, refdata, script, store, termsheet
 
-VERSION = "1.5.1"
+VERSION = "1.6.0"
 UI_DIR = refdata.app_root() / "ui"
 CATALOG = json.loads((refdata.app_root() / "tools" / "catalog.json").read_text(encoding="utf-8"))
 GENRES = json.loads((refdata.app_root() / "tools" / "genres.json").read_text(encoding="utf-8"))   # Tim's list (1.1.2)
@@ -47,9 +47,9 @@ async def _unexpected(request, exc: Exception):
     from fastapi.responses import JSONResponse
     return JSONResponse(status_code=500, content={"detail": (
         f"Something went wrong inside the Studio ({exc.__class__.__name__}). It isn't your file, the internet or your "
-        f"account: everything here runs on this computer. Try once more. If it happens again, send studio.log from "
-        f"the Studio's data folder ({'on the host computer' if web.ENABLED else store.home()}) to whoever looks after "
-        f"your Studio.")})
+        + ("account. Try once more. If it happens again, press Report a bug at the top of the page." if web.ENABLED else
+           f"account: everything here runs on this computer. Try once more. If it happens again, send studio.log from "
+           f"the Studio's data folder ({store.home()}) to whoever looks after your Studio."))})
 
 
 # ---------- web mode (1.3.0): team sign-in in front of everything; see engine/studio/web.py ----------
@@ -771,12 +771,25 @@ def assist_chat(body: dict = Body(...)):
     if not msgs:
         raise HTTPException(400, "Ask a question first.")
     question = msgs[-1]["content"] if msgs[-1]["role"] == "user" else ""
-    topic = ((body.get("page") or {}).get("title") or "").split("/")[-1]       # "Production / BFI Certification" -> the tool
-    refs = knowledge.search(f"{question} {topic}", assist.page_tool(body.get("page")), k=5, question=question) if body.get("documents", True) else []
+    page = dict(body.get("page") or {}) if isinstance(body.get("page"), dict) else {}
+    for k in ("film", "film_title", "about", "web"):               # these are the Studio's to fill in, never the browser's
+        page.pop(k, None)
+    run = assist.page_run(page)
+    if run:                                                          # only when the page is shared, and only this person's own Library
+        try:
+            rec, _ = store.get_run(*run)
+            page["film"], page["film_title"] = assist.film_facts(rec), str(rec.get("title") or "")[:160]
+        except (OSError, ValueError, KeyError):
+            pass
+    here = run[0] if run else assist.page_tool(page)
+    asked = knowledge.subject(question)
+    page["web"], page["about"] = web.ENABLED, ([t for t in (here, asked) if t] or None)
+    topic = (page.get("title") or "").split("/")[-1]       # "Production / BFI Certification" -> the tool
+    refs = knowledge.search(f"{question} {topic}", here, k=5, question=question) if body.get("documents", True) else []
     ctx = 200_000 if engine.is_cloud else int(s["ai_engine"].get("context", 16384))
-    system, msgs, refs = assist.fit(CATALOG, body.get("page"), True, refs, msgs, ctx - assist.CHAT_TOKENS - 512)
+    system, msgs, refs = assist.fit(CATALOG, page, True, refs, msgs, ctx - assist.CHAT_TOKENS - 512)
     from urllib.parse import quote
-    sources = quote(json.dumps([{"title": r["title"], "heading": r["heading"]} for r in refs], ensure_ascii=False))
+    sources = quote(json.dumps([{"title": r["title"], "heading": r["heading"][-120:], "doc": r.get("doc"), "seq": r.get("seq")} for r in refs], ensure_ascii=False))
 
     def gen():
         said = False
@@ -797,6 +810,17 @@ def assist_chat(body: dict = Body(...)):
     return StreamingResponse(gen(), media_type="text/plain; charset=utf-8",
                              headers={"X-Engine": engine.describe().encode("ascii", "replace").decode(), "X-Cloud": "1" if engine.is_cloud else "0", "X-Sources": sources,
                                       "Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+
+
+@app.get("/api/assist/source")
+def assist_source(request: Request, doc: int, seq: int):
+    """Read the section Jonny used (1.6.0). On the web, admins only: the documents are Saracen Bridge's own methods."""
+    if web.ENABLED:
+        _web_admin(request)
+    r = knowledge.section(doc, seq)
+    if not r:
+        raise HTTPException(404, "That section isn't there any more.")
+    return r
 
 
 @app.post("/api/ai/test")

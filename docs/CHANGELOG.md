@@ -4,6 +4,16 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 1.6.0 (21 Dec 2026), a better Jonny
+Tim, 21 Dec: "what anout johnny can he be improved?  rule 1".
+- Fixed: on the web version Jonny told people everything runs on their own computer, with no server or sign-in behind it, and to send a log file that web users don't have. He now knows which version he's in, and so does the "Something went wrong" message.
+- He understands everyday questions. His document search only matched exact words, so "how much can I borrow against presales" missed. Measured on 41 everyday questions: the right tool's document came first for 12 before and 39 now (19 of 20 on a set written before the change).
+- He reads the whole saved result you have open, not only the first part of the screen: priced totals, biggest lines, what isn't priced, and warnings. Cast allowances are kept apart from the priced total, as the budget keeps them. Only while "Reads this page" is on, and only from your own Library; the Cloud notice says so.
+- He's briefed only on the tools your question is about, which halves what the AI has to read before answering (about 4,450 to 2,150 tokens).
+- Answers now have Copy, "Not right?" (opens a bug report with the question and answer filled in) and suggested ways to go on. Suggested questions fit the page. Admins can open the document sections he looked at; the label says "From Saracen Bridge's documents" only when his answer names one, otherwise "Where Jonny looked".
+- The conversation survives a reload in the same tab, and is cleared when you sign out.
+- Checked in a browser with a stand-in AI. Not yet checked with a live model. (S-167)
+
 ## 1.5.1 (21 Dec 2026), Report a bug, on every page
 Tim, 21 Dec: "i need a small button somewhere for bug report sections each page should have its own button so we know what page it was an issue and have an area where someone can type the bug and attach a scrfeenshot".
 - New: a small Report a bug button in the top bar of every page, and in Jonny's panel. It fills in the page, the open tab and the film, takes up to 5,000 characters and three screenshots (attach, paste or drop; PNG, JPEG or WebP, 10 MB each), and keeps what's typed if the box is closed. It also sends the Studio version, browser, window size and any error the page hit, and says so.

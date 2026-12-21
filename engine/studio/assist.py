@@ -9,7 +9,7 @@ PAGE_CHARS = 5000
 HISTORY = 16
 MESSAGE_CHARS = 6000
 
-RULES = """You are Jonny, the cartoon helper inside Saracen Bridge Studio: a private desktop suite of development, finance and \
+RULES = """You are Jonny, the cartoon helper inside Saracen Bridge Studio: a private suite of development, finance and \
 production tools for independent film producers, made for Saracen Bridge (London). You are named after the company's \
 founder, Jon, but you are not him: never speak for him or claim his views beyond what his documents say.
 Call the company's data what it is: the Saracen Bridge rate cards, databases, engines, registers and reports, never "Jon's".
@@ -39,22 +39,33 @@ written coverage, look book analysis, brand opportunity spotting, element taggin
 term-sheet reading and you (Jonny) use the AI engine. Each AI step reads the script scene by scene in the background \
 and shows its progress on the page; the user can keep working.
 - Coverage takes only the script file. It reads the script in parts ("Reading part 3 of 7"), then writes Jon's 11 \
-sections. On this computer that takes minutes per script. Quick answers straight away; Deep thinks first: slower, sometimes \
+sections. That takes minutes per script. Quick answers straight away; Deep thinks first: slower, sometimes \
 sharper. Coverage queue: Waiting, Writing, Done, Failed. A failed job shows why in plain words under its title, with \
 Details; Retry runs it again.
 - Never tell people to upload material a tool doesn't take; say what it does take (listed per tool below).
-- Everything runs on this computer: no website, servers, traffic or account sit behind the Studio (only the Room \
-connects to the computer hosting a production, and Cloud compute when the user switches it on). So an error such as \
-"Internal Server Error" or "Something went wrong inside the Studio" is a fault in the Studio itself, not their file, \
-connection or account: never suggest waiting for traffic, checking an account or re-uploading in another format. Say \
-plainly it's a Studio fault, suggest trying once more, and if it happens again to send studio.log from the Studio's data \
-folder to whoever looks after their Studio.
+{where}
 - Never refer to tools by number.
 - Every page has a **Report a bug** button at the top: it records the page and takes a description and screenshots. When \
-something looks broken, tell people to press it."""
+something looks broken, tell people to press it.
+- When facts about the film they have open are given below, they come from the Studio's own saved results: use them, quote the \
+figures exactly as given, and say which result they came from. If a figure isn't there, say so."""
+
+# 1.6.0: where the Studio runs. The web version was telling people "no website, servers or account sit behind the Studio".
+FAULT = """An error such as "Internal Server Error" or "Something went wrong inside the Studio" is a fault in the Studio \
+itself, not their file, connection or account: never suggest waiting for traffic, checking an account or re-uploading in \
+another format. Say plainly it's a Studio fault, suggest trying once more, and if it happens again to press **Report a bug**"""
+WHERE_LOCAL = """- Everything runs on this computer: no website, servers, traffic or account sit behind the Studio (only the Room \
+connects to the computer hosting a production, and Cloud compute when the user switches it on). """ + FAULT + """ and send \
+studio.log from the Studio's data folder to whoever looks after their Studio."""
+WHERE_WEB = """- This is the web version: people sign in through a browser and the Studio runs on their company's own server. Each \
+person's Library is their own; the admins can see everyone's. Nothing needs installing and there is no log file to send. The \
+Room isn't in the web version yet. Writing uses the AI brain chosen in Settings: the company's, or a member's own key. \
+""" + FAULT + ". That sends it to the admins."
 
 
-def _tool_line(t: dict, ai_on: bool) -> str:
+def _tool_line(t: dict, ai_on: bool, full: bool = True) -> str:
+    if not full:                     # 1.6.0: the tools the question isn't about get one line; padding makes small models worse
+        return f"- {t['name']} (#/tool/{t['id']}): {t['tagline']}." + (" Coming soon: not available yet." if t.get("coming_soon") else "")
     parts = [f"- {t['name']} (#/tool/{t['id']}): {t['tagline']}."]
     if t.get("coming_soon"):
         parts.append("Coming soon: not available yet." + (f" {t['coming_soon_text']}" if t.get("coming_soon_text") else ""))
@@ -74,11 +85,95 @@ def _tool_line(t: dict, ai_on: bool) -> str:
 REF_CHARS = 7000
 
 
+FILM_CHARS = 3500
+
+
+def budget_facts(bud: dict) -> list[str]:
+    """The top sheet and the biggest lines: what people ask about first. The figures are the budget's own. Allowances
+    (placeholders until a real fee is entered) are not in the budget's total, so they are given apart from it."""
+    cur, out = bud.get("currency", ""), []
+
+    def money(v) -> str:
+        return f"{cur} {float(v or 0):,.0f}"
+
+    for case in ("lean", "base", "conservative"):
+        b = (bud.get("budget") or {}).get(case)
+        if isinstance(b, dict) and b.get("known_total") is not None:
+            out.append(f"budget, {case} case: priced total {money(b['known_total'])}, {b.get('shoot_days')} shooting days, "
+                       f"{b.get('unknown_lines')} lines not priced, status {b.get('status')}")
+    base = bud["budget"]["base"]
+    lines = base.get("lines") or []
+    cats = [c for c in base.get("categories") or [] if c.get("known")]
+    if cats:
+        out.append("priced by category, base case: " + "; ".join(f"{c.get('name')} {money(c['known'])}" for c in sorted(cats, key=lambda c: -c["known"])[:14]))
+    priced = sorted((x for x in lines if x.get("amount") and x.get("status") != "allowance"), key=lambda x: -x["amount"])
+    if priced:
+        out.append("biggest priced lines, base case: " + "; ".join(f"{x.get('description') or x.get('account_name')} {money(x['amount'])}" for x in priced[:10]))
+    guess = sorted((x for x in lines if x.get("amount") and x.get("status") == "allowance"), key=lambda x: -x["amount"])
+    if guess:
+        out.append(f"allowances, base case, placeholders NOT included in the priced total, {money(base.get('allowance_total'))} in all: "
+                   + "; ".join(f"{x.get('description') or x.get('account_name')} {money(x['amount'])}" for x in guess[:8]))
+    empty = [str(x.get("description") or x.get("account_name")) for x in lines if x.get("amount") is None]
+    if empty:
+        out.append(f"lines with no price or allowance ({len(empty)}): " + ", ".join(empty[:16]) + ("…" if len(empty) > 16 else ""))
+    out += [f"budget warning: {w}"[:300] for w in (bud.get("warnings") or [])[:3]]
+    out.append(f"budget basis: {bud.get('jurisdiction')}, {bud.get('region')}, crew tier {bud.get('tier')}, built {bud.get('built')}")
+    return out
+
+
+def film_facts(rec: dict | None) -> str:
+    """The saved result the user has open, as short plain lines (1.6.0). The screen text is cut at a few thousand characters and
+    holds only the open tab, so Jonny missed totals further down. Short facts first; long lists are cut, and say so."""
+    if not rec:
+        return ""
+    lines: list[str] = []
+
+    def val(v) -> str:
+        return ("yes" if v else "no") if isinstance(v, bool) else str(v).strip()[:220]
+
+    def walk(name: str, v, depth: int) -> None:
+        label = name.replace("_", " ").strip()
+        if v is None or v == "" or v == [] or v == {}:
+            return
+        if isinstance(v, dict):
+            flat = {k: x for k, x in v.items() if not isinstance(x, (dict, list)) and x not in (None, "")}
+            if flat:
+                lines.append(f"{label}: " + ", ".join(f"{str(k).replace('_', ' ')} {val(x)}" for k, x in list(flat.items())[:16]))
+            if depth < 3:
+                for k, x in v.items():
+                    if isinstance(x, (dict, list)):
+                        walk(f"{label} / {k}", x, depth + 1)
+        elif isinstance(v, list):
+            if all(not isinstance(x, (dict, list)) for x in v):
+                lines.append(f"{label} ({len(v)}): " + ", ".join(val(x) for x in v[:12]) + ("…" if len(v) > 12 else ""))
+            else:
+                lines.append(f"{label}: {len(v)} in all" + (", the first 8:" if len(v) > 8 else ":"))
+                for x in v[:8]:
+                    if isinstance(x, dict):
+                        lines.append("  " + ", ".join(f"{str(k).replace('_', ' ')} {val(y)}" for k, y in x.items() if not isinstance(y, (dict, list)) and y not in (None, ""))[:260])
+        else:
+            lines.append(f"{label}: {val(v)}")
+
+    walk("summary", rec.get("summary"), 0)
+    outs = dict(rec.get("outputs") or {})
+    bud = outs.pop("budget", None)
+    if isinstance(bud, dict) and isinstance((bud.get("budget") or {}).get("base"), dict):
+        lines += budget_facts(bud)
+    order = ("coverage", "lookbook", "valuation", "score", "decision")            # what the page is about, before its workings
+    for k in sorted(outs, key=lambda k: (order.index(k) if k in order else len(order), len(str(outs[k])))):
+        walk(k, outs[k], 0)
+    text = "\n".join(lines)
+    return text if len(text) <= FILM_CHARS else text[:FILM_CHARS].rsplit("\n", 1)[0] + "\n(more on the page)"
+
+
 def system_prompt(catalog: dict, page: dict | None, ai_on: bool, refs: list[dict] | None = None) -> str:
     links = ["[Home](#/)", "[Library](#/library)", "[Settings](#/settings)"] + [f"[{t['name']}](#/tool/{t['id']})" for t in catalog["tools"]]
-    out = [RULES.format(links=", ".join(links)), "", "The tools in this Studio:"]
-    out += [_tool_line(t, ai_on) for t in catalog["tools"]]
     page = page or {}
+    out = [RULES.format(links=", ".join(links), where=WHERE_WEB if page.get("web") else WHERE_LOCAL), "", "The tools in this Studio:"]
+    about = page.get("about")                    # None: every tool in full
+    out += [_tool_line(t, ai_on, about is None or t["id"] in about) for t in catalog["tools"]]
+    if page.get("film"):
+        out += ["", f"The saved result they have open ({page.get('film_title') or 'untitled'}), as facts:", '"""', page["film"], '"""']
     if page.get("title"):
         out += ["", f"The user is on: {page['title']} ({page.get('path') or '#/'})."]
         text = (page.get("text") or "").strip()
@@ -107,7 +202,7 @@ def est_tokens(text: str) -> int:
 
 def fit(catalog: dict, page: dict | None, ai_on: bool, refs: list[dict] | None, msgs: list[dict], budget: int):
     """Make the request fit the engine's context (Tim's PC, 13 Oct: "Context size has been exceeded"). Gives up, in
-    order: the oldest turns of the conversation, then document excerpts (least relevant first), then page text, and
+    order: the oldest turns of the conversation, then document excerpts (least relevant first), then the saved result, page text, and
     last of all the end of an outsize question. Returns (system prompt, messages, the excerpts kept)."""
     msgs, refs, page = list(msgs), list(refs or []), dict(page or {})
 
@@ -124,6 +219,9 @@ def fit(catalog: dict, page: dict | None, ai_on: bool, refs: list[dict] | None, 
     while n > budget and refs:
         refs.pop()
         sp, n = total()
+    if n > budget and page.get("film"):
+        page["film"] = ""
+        sp, n = total()
     if n > budget and page.get("text"):
         page["text"] = page["text"][: max(0, len(page["text"]) - int((n - budget) * CHARS_PER_TOKEN) - 200)]
         sp, n = total()
@@ -139,6 +237,12 @@ def page_tool(page: dict | None) -> str | None:
     path = (page or {}).get("path") or ""
     parts = path.split("/")
     return parts[2] if len(parts) > 2 and parts[1] == "tool" else None
+
+
+def page_run(page: dict | None) -> tuple[str, str] | None:
+    """'#/run/schedule/2026…' -> ('schedule', '2026…')."""
+    parts = ((page or {}).get("path") or "").split("/")
+    return (parts[2], parts[3]) if len(parts) > 3 and parts[1] == "run" and parts[2] and parts[3] else None
 
 
 def clean_history(messages: list) -> list[dict]:

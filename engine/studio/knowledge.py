@@ -42,6 +42,46 @@ STOP = set("""a an and are as at be by can could do does for from had has have h
 our should so than that the their them then there these this to was we what when where which who why will with would you
 your about any all also just get got need want work works working use using tell show explain please""".split())
 
+# 1.6.0: how people say it, which tool it belongs to, and the words the documents use for it. The documents are written in finance
+# and guild language; the questions aren't ("borrow against presales", "paid back first"), and a word search only finds words.
+# Measured with tests/jonny_questions.py. A pattern is matched at the start of a word.
+SAYS = [
+    ("incentives", r"rebate|tax (?:credit|break|relief|shelter)|cash ?back|money back|subsid|incentive|soft money|qualifying spend|"
+                   r"(?:cheap|best|good)\w* (?:country|place|state|location)|where (?:should|could|can|do) (?:we|i) (?:film|shoot)|government (?:pay|money|fund)|claim (?:back|for)|"
+                   r"(?:film|shoot)ing in [A-Z]", "incentive rebate tax credit qualifying expenditure programme eligibility payment timing"),
+    ("finance", r"borrow|loan|lend me|debt|interest|equity|investor|presale|pre-sale|recoup|waterfall|paid back|pay back|payback|gap|shortfall|"
+                r"funding|raise (?:the )?money|sources|finance plan|cash ?flow|return on", "finance plan debt equity presales gap recoupment waterfall sources uses senior"),
+    ("bfi", r"bfi|british|cultural test|avec|iftc|points? (?:needed|do|for|to)|official co-?pro|certif", "BFI cultural test points British certification AVEC"),
+    ("coverage", r"coverage|recommend|consider\b|(?:a|my|the) pass\b|(?:my|the|this) (?:script|screenplay)|dialogue|logline|character arc|structure|plot|pacing|premise|reader",
+                 "script coverage score weighting recommend consider pass dialogue structure character"),
+    ("schedule", r"schedul|shooting days?|days? (?:should|will|do|to)|shoot(?:ing)? take|filming take|strip ?board|day out of days|crew|wage|salary|day rate|"
+                 r"per (?:day|week)|gaffer|grip|line producer|overtime|night shoot|unit move|budget top ?sheet|rate card", "schedule budget shooting days stripboard crew rate card day out of days"),
+    ("sales", r"territor|distribut|buyer|foreign|abroad|overseas|worth|bankab|take price|asking price|ask price|minimum guarantee|\bmg\b|(?:lead|my) (?:actor|actress|cast)|"
+              r"star\b|pay for (?:this|the|my|our) film|sales (?:agent|estimate|value)|market value", "sales value territory ask take expected close actor director attachment"),
+    ("brand", r"brand|sponsor|product placement|placement|advertis|(?:car|drinks?|beer|phone|fashion|clothing|tech|food) (?:company|brand|maker|firm)|tie-?in", "brand integration placement target outreach"),
+    ("greenlight", r"green ?light|ready to close|closing|close (?:the|this|our) (?:deal|film|finance)|data ?room|lenders? (?:want|need|ask)|paperwork|due diligence|blocker|conditions? precedent|"
+                   r"completion bond|chain of title|sign-?offs?", "greenlight closing data room readiness conditions precedent checklist evidence"),
+    ("lookbook", r"look ?book|pitch ?deck|deck|mood ?board|pitch (?:document|images?)|visuals", "look book deck images sales tool tone comparables"),
+    ("agreement", r"term ?sheet|contract|agreement|long ?form|clause|sign the deal", "term sheet production agreement input workbook fixed master fields"),
+]
+_SAYS = [(t, re.compile(r"\b(?:" + p + ")", re.I), w) for t, p, w in SAYS]
+
+
+def subject(question: str) -> str | None:
+    """The tool an everyday question is about, or None when it isn't clear. The most phrases wins; on a tie, the later phrase in the
+    question loses to the earlier one, because people lead with the subject."""
+    low = question or ""
+    named = next((t for t, name in TOOL_NAME.items() if t != "all" and name.lower() in low.lower()), None)
+    if named:
+        return named
+    hits = []
+    for t, rx, _ in _SAYS:
+        m = list(rx.finditer(low))
+        if m:
+            hits.append((-len({x.group(0).lower() for x in m}), m[0].start(), t))
+    return min(hits)[2] if hits else None
+
+
 _LOCK = threading.Lock()
 
 
@@ -206,9 +246,11 @@ def search(text: str, tool: str | None = None, k: int = 5, question: str | None 
     q = _query(text)
     if not q:
         return []
-    if not tool:                                       # off a tool's page, a question that names a tool is about it
-        low = (question if question is not None else text).lower()
-        tool = next((t for t, name in TOOL_NAME.items() if t != "all" and name.lower() in low), None)
+    asked = question if question is not None else text
+    about = subject(asked)
+    page_tool, tool = tool, about or tool              # what they asked about, else the page they're on
+    extra = next((w for t, _, w in _SAYS if t == tool), "") if about else ""
+    wide = _query(f"{text} {extra}")                   # the documents' own words for it, used inside that tool's documents only
     try:
         con = sqlite3.connect(f"file:{_db_path()}?mode=ro", uri=True)
     except sqlite3.Error:
@@ -220,9 +262,11 @@ def search(text: str, tool: str | None = None, k: int = 5, question: str | None 
         found = []
         allowed = None
         if tool and tool in TOOL_NAME:
-            found += [dict(r) for r in con.execute(sql.format(where="AND tool = ?"), (q, tool, 3))]
-            low = (question if question is not None else text).lower()
-            allowed = {tool, "all"} | {t for t, words in TOOL_WORDS.items() if any(w in low for w in words)}
+            own = [dict(r) for r in con.execute(sql.format(where="AND tool = ?"), (q, tool, 2))]
+            own += [dict(r) for r in con.execute(sql.format(where="AND tool = ?"), (wide, tool, 3))]
+            found += own[:4]
+            low = asked.lower()
+            allowed = {tool, page_tool, "all"} | {t for t, words in TOOL_WORDS.items() if any(w in low for w in words)}
         found += [dict(r) for r in con.execute(sql.format(where=""), (q, k * 4))
                   if allowed is None or r["tool"] in allowed]
     except sqlite3.Error:
@@ -235,7 +279,22 @@ def search(text: str, tool: str | None = None, k: int = 5, question: str | None 
         if key in seen:
             continue
         seen.add(key)
-        out.append({"title": r["title"], "heading": r["heading"], "text": r["body"], "tool": r["tool"]})
+        out.append({"title": r["title"], "heading": r["heading"], "text": r["body"], "tool": r["tool"], "doc": r["doc"], "seq": r["seq"]})
         if len(out) == k:
             break
     return out
+
+
+def section(doc: int, seq: int) -> dict | None:
+    """One section by its place in the index, so a source Jonny used can be opened and read (1.6.0)."""
+    try:
+        con = sqlite3.connect(f"file:{_db_path()}?mode=ro", uri=True)
+    except sqlite3.Error:
+        return None
+    try:
+        r = con.execute("SELECT title, heading, body FROM chunks WHERE doc = ? AND seq = ? LIMIT 1", (doc, seq)).fetchone()
+    except sqlite3.Error:
+        return None
+    finally:
+        con.close()
+    return {"title": r[0], "heading": r[1], "text": r[2]} if r else None
