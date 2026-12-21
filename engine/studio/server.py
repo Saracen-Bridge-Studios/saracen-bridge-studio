@@ -23,7 +23,7 @@ from starlette.concurrency import run_in_threadpool
 from . import web
 from . import agents, agreement, assist, bfi, bfiread, brandspot, budget, casting, coverage, estimates, schedreason, sales, fetch, finance, greenlight, incentive, jobs, keys, knowledge, llm, lookbook, lookups, ocr, producerfee, refdata, script, store, termsheet
 
-VERSION = "1.3.21"
+VERSION = "1.3.22"
 UI_DIR = refdata.app_root() / "ui"
 CATALOG = json.loads((refdata.app_root() / "tools" / "catalog.json").read_text(encoding="utf-8"))
 GENRES = json.loads((refdata.app_root() / "tools" / "genres.json").read_text(encoding="utf-8"))   # Tim's list (1.1.2)
@@ -1248,13 +1248,18 @@ def _casting_view(rec: dict, folder: Path, tool: str, run_id: str) -> dict:
 
 
 @app.get("/api/casting/{tool}/{run_id}/search")
-def casting_search(tool: str, run_id: str, q: str = "", role: str = "", limit: int = 12):
-    """Manual search of the actor database by name, each match shown with how it fits the named role (1.3.1)."""
+def casting_search(tool: str, run_id: str, q: str = "", role: str = "", limit: int = 12, who: str = "actor"):
+    """Manual search of the actor database by name, each match shown with how it fits the named role (1.3.1); with
+    who=director, the director database, each with how they fit the film's budget and genre (1.3.22)."""
     rec, folder = _casting_run(tool, run_id)
     view = _casting_view(rec, folder, tool, run_id)
+    if who == "director":
+        return {"q": q, "directors": casting.search_directors(q, genre=view.get("genre"), budget_usd=view.get("budget_usd"), limit=limit),
+                "unvalued": casting.people_search(q, "director", limit)}
     r = next((x for x in view["roles"] + view["featured"] if x["name"] == role), None)
     return {"q": q, "role": role if r else None,
-            "actors": casting.search(q, r, genre=view.get("genre"), budget_usd=view.get("budget_usd"), limit=limit)}
+            "actors": casting.search(q, r, genre=view.get("genre"), budget_usd=view.get("budget_usd"), limit=limit),
+            "unvalued": casting.people_search(q, "actor", limit)}
 
 
 @app.put("/api/casting/{tool}/{run_id}")

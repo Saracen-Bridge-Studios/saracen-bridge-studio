@@ -545,4 +545,133 @@ def suggest(breakdown: dict, reading: dict | None, *, genre=None, budget_usd=Non
             "tier_lead": tier_lead if tier_lead in TIER_CHOICES else "auto",
             "tier_support": tier_support if tier_support in TIER_CHOICES else "auto",
             "top_tier": top_tier(rows, budget_usd), "tier_groups": {k: list(v) for k, v in TIER_GROUPS.items()},
-            "actors": refdata.rows("SELECT COUNT(*) AS n FROM talent_actors")[0]["n"]}
+            "actors": refdata.rows("SELECT COUNT(*) AS n FROM talent_actors")[0]["n"],
+            "directors": directors(genre=genre, budget_usd=budget_usd)}
+
+
+# ------------------------------------------------------------------------------------------------ directors (1.3.22)
+# Tim, 21 Dec: "we need a director catagory just like cast". The director shortlist comes only from the Saracen Bridge
+# Director database (500 directors: profile, scorecard, fee model), matched on the film's genre and budget and ranked by
+# the methodology's core score.
+DIRECTOR_TIERS = ("A1", "A2", "B1", "B2", "C1", "D")
+DIRECTOR_GENRES = {
+    "Action": {"Action"}, "Adventure": {"Adventure", "Action"}, "Comedy": {"Comedy"}, "Crime": {"Crime", "Thriller"},
+    "Drama": {"Drama"}, "Thriller": {"Thriller", "Crime"}, "Horror": {"Horror"}, "Mystery": {"Mystery", "Thriller"},
+    "Science fiction": {"Science Fiction"}, "Fantasy": {"Fantasy"}, "Romance": {"Romance", "Drama"},
+    "Historical / Period": {"Drama"}, "War": {"Drama", "Action"}, "Western": {"Western"}, "Musical": {"Musical"},
+    "Sports": {"Drama"}, "Biographical / Biopic": {"Biography", "Drama"}, "Documentary": set(), "Animation": {"Animation"},
+}
+DIRECTOR_SHORTLIST = 8
+# Affordability: the database's own fee model puts a director's mid fee at about 6% of the film's budget on average
+# (1% to 13%). A director whose lowest modelled fee is over 15% of this budget is out of reach; 10% to 15% is a stretch.
+FEE_WITHIN, FEE_STRETCH = 0.10, 0.15
+_DCOLS = ("d.director_name, d.nationality_base, d.career_stage, d.primary_genre, d.secondary_genres, d.proven_minimum_budget_usd, "
+          "d.proven_maximum_budget_usd, d.preferred_production_model, d.current_trajectory, d.known_cast_relationships, "
+          "d.reputational_or_production_concerns, d.overall_data_confidence, d.last_reviewed, d.primary_classification, "
+          "s.final_tier, s.capped_tier, s.methodology_core_score_100, f.fee_low, f.fee_mid, f.fee_high, f.reference_production_budget")
+_DFROM = ("talent_directors d JOIN talent_director_scorecard s ON s.director_id = d.director_id "
+          "JOIN talent_director_fees f ON f.director_id = d.director_id")
+
+
+def _dtier(row: dict) -> str:
+    t = str(row.get("capped_tier") or row.get("final_tier") or "")
+    return t.split(" ")[0] if t else "—"
+
+
+def _dgenres(row: dict) -> set[str]:
+    return {row.get("primary_genre") or ""} | _words(row.get("secondary_genres"))
+
+
+def _director(row: dict, budget_usd: float | None, want: set) -> dict:
+    lo, hi = _num(row["proven_minimum_budget_usd"]), _num(row["proven_maximum_budget_usd"])
+    match = bool(want & _dgenres(row))
+    why = [row.get("career_stage") or "", f"trajectory: {row.get('current_trajectory') or 'not known'}"]
+    fit = None
+    if budget_usd:
+        fee = _num(row["fee_low"])
+        share = fee / budget_usd if fee else None
+        if lo and lo > budget_usd:
+            fit = "over"
+            why.append(f"works from bigger budgets (proven from {money(lo)})")
+        elif share is not None and share > FEE_STRETCH:
+            fit = "over"
+            why.append(f"their lowest modelled fee ({money(fee)}) is {share:.0%} of this budget")
+        elif (share is not None and share > FEE_WITHIN) or (hi and budget_usd > hi):
+            fit = "stretch"
+            why.append(f"lowest modelled fee {money(fee)}, {share:.0%} of this budget" if share and share > FEE_WITHIN
+                       else f"bigger than any film they've made (proven up to {money(hi)})")
+        else:
+            fit = "within"
+            why.append(f"fee from {money(fee)}; budget inside their proven range ({money(lo)} to {money(hi)})")
+    if match:
+        why.append(f"works in {row.get('primary_genre')}")
+    return {"director": row["director_name"], "tier": _dtier(row), "tier_name": row.get("capped_tier") or row.get("final_tier"),
+            "score": _num(row["methodology_core_score_100"]), "classification": row.get("primary_classification"),
+            "stage": row.get("career_stage"), "trajectory": row.get("current_trajectory"), "nationality": row.get("nationality_base"),
+            "genres": ", ".join(g for g in [row.get("primary_genre"), row.get("secondary_genres")] if g), "genre_match": match,
+            "min_budget": lo, "max_budget": hi, "model": row.get("preferred_production_model"),
+            "fee_low": _num(row["fee_low"]), "fee_mid": _num(row["fee_mid"]), "fee_high": _num(row["fee_high"]),
+            "fee_at_budget": _num(row["reference_production_budget"]), "concerns": row.get("reputational_or_production_concerns"),
+            "cast_links": row.get("known_cast_relationships"), "confidence": row.get("overall_data_confidence"),
+            "reviewed": str(row.get("last_reviewed") or "")[:10], "tier_fit": fit, "why": [w for w in why if w]}
+
+
+def directors(*, genre: str | None = None, budget_usd: float | None = None, n: int = DIRECTOR_SHORTLIST) -> dict:
+    """Up to n directors from the database. With a budget: only those whose proven minimum budget it meets; inside their
+    proven range ahead of a step up. The film's genre first, then the methodology's core score."""
+    rows = refdata.rows(f"SELECT {_DCOLS} FROM {_DFROM}")
+    want = DIRECTOR_GENRES.get(genre or "", set())
+    picks, over = [], 0
+    for r in rows:
+        e = _director(r, budget_usd, want)
+        if e["tier_fit"] == "over":
+            over += 1
+            continue
+        picks.append(((not e["genre_match"]) if want else False, e["tier_fit"] == "stretch", -(e["score"] or 0), e["director"], e))
+    picks.sort(key=lambda t: t[:4])
+    return {"shortlist": [t[4] for t in picks[:n]], "considered": len(rows), "fit": len(picks), "over_budget": over,
+            "genre_words": sorted(want), "database": "Saracen Bridge Director Database"}
+
+
+def search_directors(q: str, *, genre: str | None = None, budget_usd: float | None = None, limit: int = 12) -> list[dict]:
+    """Search the director database by name: anyone in it, with how they fit this film's budget and genre."""
+    words = [w for w in re.split(r"\s+", (q or "").strip().lower()) if w]
+    if not words:
+        return []
+    want = DIRECTOR_GENRES.get(genre or "", set())
+    hits = []
+    for r in refdata.rows(f"SELECT {_DCOLS} FROM {_DFROM}"):
+        name = (r["director_name"] or "").lower()
+        parts = name.split()
+        if not all(any(p.startswith(w) for p in parts) or w in name for w in words):
+            continue
+        hits.append((0 if all(any(p.startswith(w) for p in parts) for w in words) else 1, name, _director(r, budget_usd, want)))
+    hits.sort(key=lambda t: t[:2])
+    return [e for _, _, e in hits[:max(1, min(limit, 50))]]
+
+
+def people_search(q: str, kind: str = "actor", limit: int = 12) -> list[dict]:
+    """Names from Wikidata that the valued databases don't hold yet (1.3.22): facts only, nobody is scored. Empty
+    when the reference database predates the table."""
+    words = [w for w in re.split(r"\s+", (q or "").strip().lower()) if w]
+    if not words or kind not in ("actor", "director"):
+        return []
+    import unicodedata
+    key = lambda t: " ".join("".join(ch if ch.isalnum() else " " for ch in unicodedata.normalize("NFKD", t).encode("ascii", "ignore").decode().casefold()).split())
+    ws = [key(w) for w in words if key(w)]
+    if not ws:
+        return []
+    try:
+        rows = refdata.rows("SELECT name, gender, birth_year, nationality, imdb_id, films, last_film_year FROM talent_people "
+                            "WHERE kind = ? AND valued_as IS NULL AND name_key LIKE ? ORDER BY films DESC LIMIT 400",
+                            kind, f"%{ws[0]}%")
+    except Exception:                                                     # older reference database: no talent_people
+        return []
+    hits = []
+    for r in rows:
+        parts = key(r["name"]).split()
+        if not all(any(p.startswith(w) for p in parts) for w in ws):
+            continue
+        hits.append({"name": r["name"], "gender": r["gender"], "born": r["birth_year"], "nationality": r["nationality"],
+                     "imdb_id": r["imdb_id"], "films": r["films"], "last_film_year": r["last_film_year"], "valued": False})
+    return hits[:max(1, min(limit, 50))]

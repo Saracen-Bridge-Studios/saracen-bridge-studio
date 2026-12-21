@@ -2219,7 +2219,7 @@ async function castingPanel(box) {
       const fit = a => { const no = [a.fits.gender ? null : `${a.gender}, the part is read as ${r.gender}`, a.fits.age ? null : `plays ${a.playing_age}, outside the part's age`, a.fits.budget ? null : "needs a bigger budget"].filter(Boolean);
         return el("div", { class: "small", style: "margin-top:4px" }, no.length ? el("span", { style: "color:var(--warn)" }, `Outside the reading: ${no.join("; ")}`) : el("span", { class: "pill PASS" }, "Fits the reading")); };
       put(sOut, res.actors.length ? el("div", { class: "card flush", style: "margin-top:10px" }, table(["Actor", "Tier", "#Value", "Fee range", "Budget", "Genres", "Why", ""], res.actors.map(a => actorRow(a, fit(a)))))
-        : el("p", { class: "note PRELIMINARY", style: "margin-top:10px" }, `No one matching “${q}” in the Saracen Bridge database.`));
+        : el("p", { class: "note PRELIMINARY", style: "margin-top:10px" }, `No valued actor matching “${q}” in the Saracen Bridge database.`), unvaluedTable(res.unvalued, "actor"));
     };
     sIn.addEventListener("input", () => { clearTimeout(sTimer); sTimer = setTimeout(doSearch, 250); });
     sIn.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(sTimer); doSearch(); } });
@@ -2239,6 +2239,56 @@ async function castingPanel(box) {
         el("button", { type: "button", class: "btn sm", onclick: () => { clearTimeout(sTimer); doSearch(); } }, icon("search"), "Search")),
       sOut);
   };
+  /* 1.3.22: names from Wikidata the valued databases don't hold yet: facts only, marked not yet valued */
+  const unvaluedTable = (list, kind) => list && list.length ? el("div", { style: "margin-top:12px" },
+    el("p", { class: "small muted", style: "margin:0 0 6px" }, `Not yet valued: from Wikidata, facts only. They get a value when the Saracen Bridge ${kind} formula scores them.`),
+    el("div", { class: "card flush" }, table(["Name", "Born", "Nationality", "#Films", "Latest", "IMDb", ""], list.map(p => el("tr", {},
+      el("td", {}, el("b", {}, p.name), el("div", {}, el("span", { class: "pill PRELIMINARY" }, "not yet valued"))), el("td", { class: "small" }, p.born || "—"),
+      el("td", { class: "small" }, p.nationality || "—"), el("td", { class: "num" }, p.films), el("td", { class: "small" }, p.last_film_year || "—"),
+      el("td", { class: "small" }, p.imdb_id ? el("a", { href: `https://www.imdb.com/name/${p.imdb_id}/`, target: "_blank", rel: "noopener" }, p.imdb_id) : "—"),
+      el("td", {}, pkgFind(kind === "director" ? "directors" : "actors", p.name) ? el("span", { class: "pill PASS" }, icon("check"), "In the package")
+        : el("button", { type: "button", class: "btn sm", onclick: ev => { pkgAttach(kind === "director" ? "directors" : "actors", p.name, "Wish list"); toast("ok", `${p.name} added as Wish list`, "Not yet valued, so they count for nothing in the estimate until scored."); ev.currentTarget.replaceWith(el("span", { class: "pill PASS" }, icon("check"), "In the package")); } }, icon("plus"), "Add to package"))))))) : null;
+  /* 1.3.22 (Tim, 21 Dec: "we need a director catagory just like cast"): the director, from the Saracen Bridge Director
+     database, matched on the film's budget (their fee and proven budget range) and genre, best core score first. */
+  const dirAdd = d => pkgFind("directors", d.director) ? el("span", { class: "pill PASS" }, icon("check"), "In the package")
+    : el("button", { type: "button", class: "btn sm", onclick: () => { pkgAttach("directors", d.director, "Wish list"); toast("ok", `${d.director} added as Wish list`, "Director. Value the package in Sales Estimates when it's ready."); render(); } }, icon("plus"), "Add to package");
+  const dirFit = { within: ["PASS", "within budget"], stretch: ["PRELIMINARY", "a stretch"], over: ["FAIL", "over budget"] };
+  const dirRow = d => el("tr", {}, el("td", {}, el("b", {}, d.director), el("div", { class: "small muted" }, [d.classification, d.nationality].filter(Boolean).join(" · "))),
+    el("td", { title: d.tier_name || "" }, d.tier, d.tier_fit ? el("div", {}, el("span", { class: "pill " + dirFit[d.tier_fit][0] }, dirFit[d.tier_fit][1])) : null),
+    el("td", { class: "num", title: "Core score out of 100" }, fmt(d.score, 1)),
+    el("td", { class: "small" }, `${usd(d.fee_low)}–${usd(d.fee_high)}`, el("div", { class: "muted" }, d.fee_at_budget ? `on a ${usd(d.fee_at_budget)} film` : "")),
+    el("td", { class: "small" }, `${usd(d.min_budget)} to ${usd(d.max_budget)}`, el("div", { class: "muted" }, "proven range")),
+    el("td", { class: "small" }, d.genres || "—", d.genre_match ? el("div", {}, el("span", { class: "pill PASS" }, "genre match")) : null),
+    el("td", { class: "small muted" }, d.why.join("; "), d.concerns ? el("div", {}, `Watch: ${d.concerns}`) : null,
+      el("div", {}, `Confidence ${d.confidence || "—"}, reviewed ${d.reviewed || "—"}`)), el("td", {}, dirAdd(d)));
+  const directorCard = () => {
+    const D = data.directors || { shortlist: [], considered: 0, fit: 0, over_budget: 0 };
+    const sIn = el("input", { type: "search", placeholder: "Search directors by name, e.g. Greta", "aria-label": "Search the director database", autocomplete: "off", spellcheck: "false", style: "flex:1 1 260px" });
+    const sOut = el("div", {});
+    let seq = 0, timer = null;
+    const doSearch = async () => {
+      const q = sIn.value.trim(), my = ++seq;
+      if (q.length < 2) return put(sOut, q ? el("p", { class: "muted small", style: "margin:8px 0 0" }, "Type at least two letters.") : null);
+      put(sOut, el("div", { class: "clapper sm", style: "margin-top:10px" }));
+      let res; try { res = await api.get(`/api/casting/${pick.value}/search?who=director&q=${encodeURIComponent(q)}`); } catch (e) { return my === seq && put(sOut, errBox(e)); }
+      if (my !== seq) return;
+      put(sOut, res.directors.length ? el("div", { class: "card flush", style: "margin-top:10px" }, table(["Director", "Tier", "#Score", "Fee range", "Budgets", "Genres", "Why", ""], res.directors.map(dirRow)))
+        : el("p", { class: "note PRELIMINARY", style: "margin-top:10px" }, `No valued director matching “${q}” in the Saracen Bridge database.`), unvaluedTable(res.unvalued, "director"));
+    };
+    sIn.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(doSearch, 250); });
+    sIn.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(timer); doSearch(); } });
+    return el("div", { class: "card", style: "margin-top:16px" },
+      el("div", { class: "row", style: "justify-content:space-between;align-items:baseline;gap:10px" },
+        el("h2", { style: "margin:0" }, "Director ", el("span", { class: "pill AI" }, "Director")),
+        el("span", { class: "small muted" }, `${fmt(D.considered)} directors in the database · ${fmt(D.fit)} fit this budget`)),
+      D.shortlist.length ? el("div", { class: "card flush", style: "margin-top:14px" }, table(["Director", "Tier", "#Score", "Fee range", "Budgets", "Genres", "Why", ""], D.shortlist.map(dirRow)))
+        : el("p", { class: "note PRELIMINARY" }, D.over_budget ? `${plural(D.over_budget, "director")} in the database need a bigger budget.` : "No director in the database fits."),
+      el("p", { class: "small muted", style: "margin:10px 0 0" }, data.budget_usd ? `Out of reach on this budget: ${fmt(D.over_budget)} (their proven minimum is higher, or their lowest modelled fee is over 15% of the budget). A fee of 10–15% is marked a stretch.` : "Add the budget to match directors to it: without it every director is open, best core score first.",
+        data.genre ? ` ${data.genre} matches first.` : ""),
+      el("div", { class: "row", style: "margin-top:14px;gap:10px;align-items:center" }, sIn,
+        el("button", { type: "button", class: "btn sm", onclick: () => { clearTimeout(timer); doSearch(); } }, icon("search"), "Search")),
+      sOut);
+  };
   const render = () => {
     genre.value = data.genre || ""; budget.value = data.budget_usd ?? "";
     tierLead.value = data.tier_lead || "auto"; tierSupport.value = data.tier_support || "auto";
@@ -2256,10 +2306,11 @@ async function castingPanel(box) {
           el("div", { class: "small muted" }, "It reads each principal role where the script brings it in. Check each reading and correct any you disagree with: the shortlist follows."), watch),
         el("button", { type: "button", class: "btn sm primary", onclick: read }, icon("sparkle"), data.read ? "Read again" : "Read the roles")),
       el("div", { class: "kpis", style: "margin-top:16px" }, kpi("Principal roles", data.roles.length), kpi("Featured parts", data.featured.length),
-        kpi("Budget", data.budget_usd ? usd(data.budget_usd) : "Not set"), kpi("Actors in the database", fmt(data.actors))),
+        kpi("Budget", data.budget_usd ? usd(data.budget_usd) : "Not set"), kpi("Actors in the database", fmt(data.actors)), kpi("Directors in the database", fmt((data.directors || {}).considered || 0))),
       data.prefill_from ? el("p", { class: "muted small", style: "margin:8px 0 0" }, `Genre and budget from the Sales Estimates valuation “${data.prefill_from}”.`) : null,
       data.budget_usd ? el("p", { class: "muted small", style: "margin:8px 0 0" }, data.top_tier ? `This budget carries tier ${data.top_tier} at the top. On “Best fit for the budget”, leads are paired from tier ${data.top_tier} down and supporting parts from one tier below.` : "No tier in the database fits this budget.")
         : el("p", { class: "muted small", style: "margin:8px 0 0" }, "Add the budget to pair by tier: without it every tier is open, and the biggest names come first."),
+      directorCard(),
       data.roles.map(roleCard),
       data.featured.length ? el("details", { class: "lb-more", style: "margin-top:16px" }, el("summary", {}, `Featured parts (${data.featured.length})`, el("span", { class: "muted small" }, " make one supporting or lead to shortlist it")),
         el("div", { class: "card flush", style: "margin-top:12px" }, table(["Role", "Gender", "Age", "#Scenes", "#Speeches", "#Days", "Size"], data.featured.map(f => el("tr", {},
