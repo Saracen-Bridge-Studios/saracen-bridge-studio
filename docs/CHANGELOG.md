@@ -4,6 +4,14 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 1.5.0 (21 Dec 2026), a new look: the bridge, and a lot less noise
+Tim, 21 Dec: "do a nice pass on the site and lets see if we can modernize and make it look a little clasier rule 1 on future looking sites".
+- Sign-in and Home open on a bridge drawn in fine gold lines with purple light under it (ui/brand/span.svg, an original drawing; Jon's logo is unchanged). The new-password page matches and is still unlisted.
+- Home greets you by first name on the web, with one search bar and one gold button. The tools are set like a film's credits, by department, instead of fourteen matching cards; the filter buttons went with them, because every tool now shows under its department.
+- Solid gold means "press this"; a soft gold gradient means "you are here" (his 13 Oct gradient rule, quieter). Gone: the metal shine, sweeps, glows, film grain, spaced-out capitals, and boxes inside boxes. Figures sit in a ruled line instead of separate boxes.
+- Nothing in the menu moved, and every page works as it did. Jonny is a size smaller, and pages end with room for him. (S-165)
+- Checked: all 18 pages at 1440 px, the signed-in web version, the Room, a saved script, search, a pop-up and Jonny's panel; sign-in, Home, Scheduling and Casting at phone width.
+
 ## 1.4.0 (21 Dec 2026), a Director category, and 55,000 actors and directors from Wikidata
 Tim, 21 Dec: "we need a director catagory just like cast we need the db fi9lled in with cast and directors from imdb and other sites"; "go ahead".
 - New: Casting Director has a Director card above the roles, like a cast part. Directors come from the Saracen Bridge Director database (500, with scorecard and fee model), matched to the film's budget and genre: out of reach when their proven minimum budget is higher or their lowest modelled fee is over 15% of the budget (the database's own fees average about 6%), a stretch at 10–15% or above their largest proven budget; best core score first, the film's genre first. Each shows tier, score, fee range (and the budget it's modelled on), proven budget range, genres, why, and what to watch. Search by name; add to the package as Wish list. (S-163)

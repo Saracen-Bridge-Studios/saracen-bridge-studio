@@ -1,4 +1,6 @@
-# Saracen Bridge Studio: Design ("The Screening Room", 0.4; crisp black from 1.2.1)
+# Saracen Bridge Studio: Design ("The Span", 1.5.0; "The Screening Room", 0.4; crisp black from 1.2.1)
+
+**1.5.0 (21 Dec 2026) replaces parts of what follows: see "Round 4" at the end of section 4.**
 
 **Version:** 1.2.1, 5 November 2026 (first written 13 October 2026)
 **Brief (Tim, 13 Oct):** "a really high end look … very very clean, really nice pop-ups, slick colours, using the purple, gold and black … like a million-dollar piece of software", with 3D depth, a 3D logo, a Tauri window, an in-app assistant on Gemma and an optional cloud AI.
@@ -134,6 +136,14 @@ Round 1 also advised against pure black. Tim chose crisp black on 5 Nov. Elevati
 - [Metal gradients in CSS](https://learnhowto.vercel.app/blog/css/forge-stunning-metal-text-effects-with-pure-css-a-comprehensive-guide)
 - [HextaUI scroll fade](https://hextaui.com/docs/scroll-fade)
 - [Banner blindness](https://en.wikipedia.org/wiki/Banner_blindness)
+
+**Round 4 (21 Dec), "The Span" (1.5.0).** Tim: "modernize and make it look a little clasier rule 1 on future looking sites".
+- **Rule:** solid gold is for the thing to press; a soft gold gradient is for where you are. One bold element (the bridge), everything else quiet.
+- **Kept from Tim's rulings:** crisp black, purple as the jewel, a gold gradient on whatever is selected, no category label over a title, the fonts, the menu order.
+- **Replaced from 1.2.1 and earlier:** the marquee, tilting tool cards, filter chips, metal gold, sheens, film grain, the 44 px gold hairline, capital labels, the inset sheet, purple icon wells.
+- **Findings used:** [Linear's March 2026 refresh](https://linear.app/now/behind-the-latest-design-refresh) (navigation recedes, fewer separators); [calm dashboards](https://webtrends.pages.dev/news/2026-04-10-calm-design-dashboards) (visual weight follows use); [generated-look anti-patterns](https://www.mintlify.com/pbakaus/impeccable/concepts/anti-patterns) (glows, gradient text, bounce); tabular figures in tables.
+- **Failure findings used:** thin serifs fail on black, so titles stay at regular weight and 27 px or more ([Design Shack](https://designshack.net/articles/typography/dark-mode-typography)); flat design hides what is clickable, so secondary buttons keep an edge ([NN/g](https://www.nngroup.com/videos/flat-design/)); a search bar can't replace a visible menu ([UI/UX Atlas](https://uiux-atlas.pages.dev/lessons/interaction-design/command-and-control-patterns)); don't move things and restyle them at once ([Ambitious Designer](https://ambitiousdesigner.substack.com/p/navigating-new-ui-how-to-ease-users)), so the menu is untouched.
+- **Not adopted:** liquid glass (legibility), chat instead of menus, scroll effects.
 
 **Window, cloud AI and Jon research (13 Oct):** as recorded in the 1.0.1 version of this document:
 - the Tauri 2 comparison;

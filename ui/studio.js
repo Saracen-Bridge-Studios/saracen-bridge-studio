@@ -880,61 +880,40 @@ function ago(ts) {
   if (m < 48 * 60) return "yesterday"; return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 const stagger = (nodes) => nodes.map((n, i) => (n.style.setProperty("--i", i), n));
-let SUITE_FILTER = "All";
 async function home() {
   topbar(["Studio", "Home"]);
   await pollJobs();
   const { runs: recent, total } = await api.get("/api/runs?limit=8").catch(() => ({ runs: [], total: 0 }));
-  const own = CAT.tools.filter(t => !t.external);
-  const working = own.filter(t => ["ready", "partial"].includes(status(t)[0])).length;
-  const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
   const engine = WEB.web ? (AI.connected ? "AI brain" : null) : AI.connected ? "Local compute" : null;   /* Tim, 13 Oct: no model names on screen; Settings has them */
   const cloudOn = !!(AI.cloud && AI.cloud.active && (AI.cloud.active.chat || AI.cloud.active.writing)), aiOn = AI.connected || cloudOn;
-  const suite = el("div", { class: "suite stagger" });
-  const chips = el("div", { class: "chips", role: "group", "aria-label": "Filter tools" });
-  const drawSuite = () => {
-    [...chips.children].forEach(c => c.setAttribute("aria-pressed", String(c.dataset.g === SUITE_FILTER)));
-    put(suite, stagger(CAT.tools.filter(t => t.menu !== false && (SUITE_FILTER === "All" || t.group === SUITE_FILTER)).map(tile)));
-  };
-  ["All", ...CAT.groups].forEach(g => chips.append(el("button", { type: "button", class: "chip", "data-g": g, onclick: () => { SUITE_FILTER = g; drawSuite(); } }, g)));
+  const hour = new Date().getHours(), first = ((WEB.user || {}).name || "").trim().split(/\s+/)[0];
+  const hello = (hour < 5 || hour >= 18 ? "Good evening" : hour < 12 ? "Good morning" : "Good afternoon") + (first ? `, ${first}` : "");
+  /* 1.5.0 (Tim, 21 Dec: "modernize and make it look a little clasier"): the bridge, one question, one gold action; then the tools
+     set like a film's credits, by department, instead of a wall of matching cards */
   put(app(),
-    el("section", { class: "marquee" },
-      el("div", { class: "aurora", "aria-hidden": "true" }, el("i"), el("i"), el("i")),
-      el("div", { class: "mq" },
-        el("div", {},
-          el("div", { class: "eyebrow" }, "Saracen Bridge Studio", el("span", { class: "opt" }, `· ${today}`)),
-          el("h1", {}, "What are you working ", el("em", {}, "on?")),
-          el("p", { class: "lede" }, WEB.web ? "Every Saracen Bridge tool in one place, for your whole team, from any browser. Calculation tools run on your company's server; writing tools use the company's AI brain."
-          : "Every Saracen Bridge tool in one place. Run privately on this computer for the most security, or on Cloud for the most power: whatever goes to the cloud leaves this computer, and that always carries some risk."),
-          el("div", { class: "mq-actions" },
-            el("a", { class: "btn primary", href: "#/tool/coverage" }, icon("upload"), "Read a script"),
-            el("button", { type: "button", class: "btn ghost", onclick: openPalette }, icon("search"), "Find anything", el("kbd", {}, navigator.platform.startsWith("Mac") ? "⌘ K" : "Ctrl K")),
-            el("a", { class: "btn quiet", href: "#/library" }, "Library", icon("arrow")))),
-        el("div", { class: "ledger" },
-          el("div", {}, el("span", { class: "v" }, working, el("small", {}, `/ ${own.length}`)), el("span", { class: "l" }, "Tools working now")),
-          el("a", { href: "#/library" }, el("span", { class: "v" }, fmt(total || 0)), el("span", { class: "l" }, "Saved in the library"), el("span", { class: "r" }, icon("arrow"))),
-          el("a", { href: "#/settings" }, el("span", { class: "v" }, aiOn ? "On" : "Off"), el("span", { class: "l" }, AI.connected ? engine : cloudOn ? `${AI.cloud.name} · cloud` : "AI writing"),
-            el("span", { class: "r" }, el("span", { class: "dot " + (aiOn ? "ok" : "warn") }), aiOn ? "" : "Set it up"))))),
+    el("section", { class: "hero" },
+      el("div", { class: "span-art", "aria-hidden": "true" }),
+      el("h1", {}, hello),
+      el("p", { class: "lede" }, WEB.web ? "What are you working on?"
+        : "Run privately on this computer for the most security, or on Cloud for the most power: whatever goes to the cloud leaves this computer, and that always carries some risk."),
+      el("div", { class: "hero-act" },
+        el("button", { type: "button", class: "ask-bar", onclick: openPalette }, icon("search"), el("span", {}, "Find a tool, a script or an action"), el("kbd", {}, navigator.platform.startsWith("Mac") ? "⌘ K" : "Ctrl K")),
+        el("a", { class: "btn primary", href: "#/tool/coverage" }, icon("upload"), "Read a script")),
+      el("div", { class: "hero-foot" },
+        el("a", { href: "#/library" }, total ? `${plural(total, "item")} in your Library` : "Your Library is empty"),
+        el("a", { href: "#/settings" }, el("span", { class: "dot " + (aiOn ? "ok" : "warn") }), aiOn ? `AI writing is on${engine || !cloudOn ? "" : `, through ${AI.cloud.name}`}` : "AI writing is off. Set it up"))),
     workStrip(),
-    recent.length ? [el("div", { class: "section-title" }, "Continue", el("small", {}, "recent work")),
-      el("div", { class: "continue stagger" }, stagger(recent.slice(0, 4).map(recentCard)))] : null,
-    el("div", { class: "suite-head" }, el("div", { class: "section-title" }, "The Suite", el("small", {}, `${CAT.tools.length} tools`)), chips),
-    suite);
-  drawSuite();
+    recent.length ? [el("div", { class: "section-title" }, "Continue"),
+      el("div", { class: "continue" }, recent.slice(0, 4).map(recentCard))] : null,
+    el("div", { class: "section-title" }, "The Suite"),
+    el("div", { class: "credits" }, CAT.groups.map(g => {
+      const tools = CAT.tools.filter(t => t.menu !== false && t.group === g);
+      return tools.length ? el("section", { class: "dept" }, el("h2", {}, g), el("div", { class: "dept-tools" }, tools.map(credit))) : null;
+    })));
 }
-function tile(t) {
-  const a = el("a", { class: "tile", href: `#/tool/${t.id}` },
-    el("div", { class: "top" }, el("span", { class: "glyph" }, toolIcon(t)), el("span", { class: "code" }, t.group)),
-    el("div", { class: "t" }, t.name), el("div", { class: "d" }, t.tagline),
-    el("div", { class: "foot" }, stateTag(t), el("span", { class: "go" }, icon("arrow"))));
-  a.addEventListener("pointermove", e => {
-    const r = a.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-    a.style.setProperty("--mx", `${e.clientX - r.left}px`); a.style.setProperty("--my", `${e.clientY - r.top}px`);
-    if (CALM || e.pointerType !== "mouse") return;
-    a.classList.add("tilting"); a.style.setProperty("--try", `${(x - .5) * 9}deg`); a.style.setProperty("--trx", `${(.5 - y) * 7}deg`);
-  });
-  a.addEventListener("pointerleave", () => { a.classList.remove("tilting"); a.style.setProperty("--try", "0deg"); a.style.setProperty("--trx", "0deg"); });
-  return a;
+function credit(t) {
+  return el("a", { class: "credit", href: `#/tool/${t.id}` }, el("span", { class: "ic" }, toolIcon(t)),
+    el("span", { class: "t" }, t.name), el("span", { class: "d" }, t.tagline), stateTag(t));
 }
 function recentCard(r) {
   const s = r.summary || {};
@@ -3589,9 +3568,9 @@ function displayCard() {
   const boot = document.getElementById("boot");
   let intro = false;
   try { intro = !sessionStorage.getItem("sb-intro"); sessionStorage.setItem("sb-intro", "1"); } catch (e) { intro = true; }
-  if (boot && intro && !CALM) boot.prepend(logo3d({ sub: "STUDIO", sweep: 3.2, delay: .5, max: 6 })); else if (boot) boot.classList.add("done");
+  if (boot && intro && !CALM) boot.prepend(logo3d({ sub: "Studio", sweep: 3.2, delay: .5, max: 6 })); else if (boot) boot.classList.add("done");
   const mark = document.querySelector(".mark");
-  if (mark && window.SB_MARKS) put(mark, logo3d({ sub: "STUDIO", max: 14, delay: 2 }));
+  if (mark && window.SB_MARKS) put(mark, logo3d({ sub: "Studio", max: 14, delay: 2 }));
   const reveal = () => { if (!boot || boot.classList.contains("done")) return; setTimeout(() => { boot.classList.add("done"); setTimeout(() => boot.remove(), 600); }, Math.max(0, 1500 - (performance.now() - t0))); };
   try {
     WEB = await api.get("/api/web/me").catch(() => WEB);
