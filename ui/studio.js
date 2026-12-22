@@ -104,8 +104,27 @@ async function bridgeIn(host, shot) {
   if (calmNow() || GL === false) return null;
   try { if (!GL) { const m = await import(`/ui/scene3d.js?v=${VERSION}`); GL = GL || m.createScene({ shot }); } } catch (e) { GL = false; return null; }
   if (!host.isConnected) return null;
-  host.classList.add("has-gl"); GL.mount(host, shot); return GL;
+  GL.theme(SB_THEME.three); host.classList.add("has-gl"); GL.mount(host, shot); return GL;
 }
+/* 2.3.0: the theme. A small button in the top bar on every page, and the same list in Settings. It changes as you click, so you can try
+   them in place; Escape or a click elsewhere closes the list. */
+const themeDot = t => el("span", { class: "theme-dot", style: `--sw-a:${t.panel};--sw-b:${t.accent}`, "aria-hidden": "true" });
+function themeList(cls) {
+  const box = el("div", { class: cls, role: "radiogroup", "aria-label": "Theme" });
+  box.append(...SB_THEME.list.map(t => el("button", { type: "button", class: "theme-row", role: "radio", "data-id": t.id, onclick: () => SB_THEME.set(t.id) }, themeDot(t), t.name)));
+  const mark = () => { box.querySelectorAll(".theme-row").forEach(b => { const on = b.dataset.id === SB_THEME.id; b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1; }); };
+  box.addEventListener("keydown", e => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const all = [...box.children], n = all[(all.indexOf(document.activeElement) + d + all.length) % all.length]; n.focus(); n.click(); });
+  const heard = () => { if (box.isConnected) mark(); else removeEventListener("sb-theme", heard); }; addEventListener("sb-theme", heard); mark(); return box;
+}
+function themeMenu(e) {
+  const btn = e.currentTarget, old = document.querySelector(".theme-pop"); if (old) return old.shut();
+  const pop = themeList("theme-pop"), z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--uiz")) || 1, b = btn.getBoundingClientRect();
+  document.body.append(pop); pop.style.top = `${Math.round(b.bottom / z + 8)}px`; pop.style.left = `${Math.round(Math.max(8, Math.min(b.right / z - pop.offsetWidth, innerWidth / z - pop.offsetWidth - 8)))}px`;
+  const away = ev => { if (!pop.contains(ev.target) && !btn.contains(ev.target)) pop.shut(); }, key = ev => { if (ev.key === "Escape") { ev.stopPropagation(); pop.shut(); btn.focus(); } }, gone = () => pop.shut();
+  pop.shut = () => { pop.remove(); btn.setAttribute("aria-expanded", "false"); removeEventListener("pointerdown", away, true); removeEventListener("keydown", key, true); removeEventListener("hashchange", gone); removeEventListener("resize", gone); };
+  addEventListener("pointerdown", away, true); addEventListener("keydown", key, true); addEventListener("hashchange", gone); addEventListener("resize", gone); btn.setAttribute("aria-expanded", "true"); pop.querySelector("[aria-checked=true]").focus();
+}
+addEventListener("sb-theme", () => { if (GL) GL.theme(SB_THEME.three); if (JON.fig) JON.fig.theme(SB_THEME.three); });
 let LOGO_N = 0;
 function goldLayer(kind, id, opt) {
   const M = window.SB_MARKS, T = kind === "crest" ? M.crestT : M.wordT, d = kind === "crest" ? M.crest : M.word;
@@ -284,7 +303,7 @@ const JON = { dock: null, bubble: null, moodTimer: null, blinkTimer: null, fig: 
    Motion: Still, and for a machine that can't draw him. */
 async function jonAlive() {
   if (calmNow() || JON.fig === false) return;
-  try { const m = await import(`/ui/scene3d.js?v=${VERSION}`); JON.fig = JON.fig || m.createJonny({ on: jonHeard }); } catch (e) { JON.fig = false; return; }
+  try { const m = await import(`/ui/scene3d.js?v=${VERSION}`); if (!JON.fig) { JON.fig = m.createJonny({ on: jonHeard }); JON.fig.theme(SB_THEME.three); } } catch (e) { JON.fig = false; return; }
   jonPlace("enter"); jonPremiere();
 }
 function jonHeard(what) { if (JON.cue) JON.cue(what); if (what === "gone") { JON.fig = false; document.querySelectorAll(".has-3d").forEach(n => n.classList.remove("has-3d")); document.body.classList.remove("jon-3d"); } }
@@ -842,6 +861,7 @@ function topbar(crumbs) {
   put(bar, el("div", { class: "crumbs" }, crumbs.map((c, i) => [i ? el("span", { class: "sep" }, "/") : null, i === crumbs.length - 1 ? el("b", {}, c) : el("span", {}, c)])),
     el("button", { type: "button", class: "search-trigger", onclick: openPalette, "aria-label": `Search (${navigator.platform.startsWith("Mac") ? "Command K" : "Ctrl K"})` }, icon("search"), el("span", {}, "Search tools, scripts, actions"), el("kbd", {}, navigator.platform.startsWith("Mac") ? "⌘ K" : "Ctrl K")),
     el("div", { class: "top-actions" },
+      el("button", { type: "button", class: "theme-btn", onclick: themeMenu, title: "Theme", "aria-label": "Theme", "aria-expanded": "false" }, el("span", { class: "theme-dot", "aria-hidden": "true" }), el("span", {}, "Theme")),
       el("button", { type: "button", class: "bug-btn", onclick: reportBug, title: `Report a bug on this page (${crumbs[crumbs.length - 1]})`, "aria-label": "Report a bug on this page" }, icon("bug"), el("span", {}, "Report a bug")),
       el("a", { class: "icon-btn", href: "#/work", title: JOBS_ACTIVE ? `${plural(JOBS_ACTIVE, "AI job")} running or waiting. Open to see or stop them.` : "AI work", "aria-label": "AI work" }, icon("reel"), JOBS_ACTIVE ? el("span", { class: "badge" }, JOBS_ACTIVE) : null),
       el("a", { class: "icon-btn", href: "#/library", title: "Library", "aria-label": "Library" }, icon("library")),
@@ -3789,7 +3809,7 @@ function displayCard() {
       try { localStorage.setItem("sb-motion", v); } catch (e) { return toast("bad", "Couldn't keep that", "This browser isn't saving settings."); } location.reload(); } }, l))));
   return el("div", { class: "card side-card", style: "margin-top:20px" }, el("h2", {}, icon("eye"), "Display"),
     el("p", { class: "muted small", style: "margin-top:-4px" }, "Text and layout scale together, as one, so letters keep their shape on any screen. Auto sizes the Studio to the window."),
-    bar, now, motion,
+    bar, now, el("div", { style: "margin-top:18px" }, el("b", {}, "Theme"), el("p", { class: "muted small", style: "margin:4px 0 8px" }, "Kept in this browser, so everyone can have their own."), themeList("theme-grid")), motion,
     /Mac/.test(navigator.userAgent) ? null   /* the Mac picks the screen's own resolution; the note is about Windows */
       : el("p", { class: "muted small", style: "margin:14px 0 0" }, "If letters look wide or squashed in every program, not just here, Windows is stretching a resolution the monitor wasn't made for. In Windows, open Settings › System › Display and pick the resolution marked (Recommended)."));
 }

@@ -27,7 +27,7 @@
 .rs-add svg.i, .rs-access svg.i { width: 15px; height: 15px; }
 .rs-access { margin-top: 6px; color: var(--fg-2); }
 .rs-access:first-of-type { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 8px; border-radius: 0 0 9px 9px; }
-@media (hover: hover) { .rs-add:hover, .rs-access:hover { color: var(--gold-200); background: rgba(219, 165, 52, .07); } }
+@media (hover: hover) { .rs-add:hover, .rs-access:hover { color: var(--gold-200); background: color-mix(in srgb, var(--gold) 7%, transparent); } }
 .av { width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--ink-5); color: var(--gold-300);
   font: 600 11.5px/1 var(--sans); letter-spacing: .02em; }
 .av.sm { width: 26px; height: 26px; font-size: 10.5px; }
@@ -81,10 +81,10 @@
 .note-new .plus { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: var(--gold-wash); color: var(--gold-300); }
 .note-new b { color: var(--fg); font-size: 14px; }
 .note-new span:last-child { font-size: 12.5px; color: var(--fg-3); }
-@media (hover: hover) { .note-new:hover { border-color: var(--gold-line); background: rgba(219, 165, 52, .05); } }
+@media (hover: hover) { .note-new:hover { border-color: var(--gold-line); background: color-mix(in srgb, var(--gold) 5%, transparent); } }
 .note-card { position: relative; display: flex; flex-direction: column; gap: 6px; min-height: 168px; padding: 16px; border-radius: var(--r-lg); border: 1px solid transparent;
-  background: linear-gradient(180deg, var(--ink-3), var(--ink-2)) padding-box, linear-gradient(155deg, rgba(242, 192, 77, .26), rgba(226, 210, 255, .05) 42%) border-box; }
-.note-card.pinned { background: linear-gradient(180deg, var(--ink-3), var(--ink-2)) padding-box, linear-gradient(155deg, rgba(242, 192, 77, .62), rgba(226, 210, 255, .07) 52%) border-box; }
+  background: linear-gradient(180deg, var(--ink-3), var(--ink-2)) padding-box, linear-gradient(155deg, color-mix(in srgb, var(--gold-400) 26%, transparent), rgba(226, 210, 255, .05) 42%) border-box; }
+.note-card.pinned { background: linear-gradient(180deg, var(--ink-3), var(--ink-2)) padding-box, linear-gradient(155deg, color-mix(in srgb, var(--gold-400) 62%, transparent), rgba(226, 210, 255, .07) 52%) border-box; }
 .nc-top { display: flex; align-items: center; gap: 8px; font: 500 12px var(--sans); letter-spacing: 0; color: var(--fg-4); }
 .nc-top .pin svg.i { width: 13px; height: 13px; color: var(--gold-400); }
 .nc-top .sp { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -126,7 +126,7 @@
 @media (hover: hover) { .mention-sugg button:hover { background: var(--ink-5); } }
 
 /* files */
-.files-note { margin-top: 0; border-color: var(--gold-line); background: linear-gradient(90deg, rgba(219, 165, 52, .12), rgba(219, 165, 52, .03)); }
+.files-note { margin-top: 0; border-color: var(--gold-line); background: linear-gradient(90deg, color-mix(in srgb, var(--gold) 12%, transparent), color-mix(in srgb, var(--gold) 3%, transparent)); }
 .files-note .ic { background: var(--gold-wash); color: var(--gold-300); }
 .fname { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .fname svg.i { width: 15px; height: 15px; color: var(--gold-400); flex: none; }
@@ -214,7 +214,7 @@ ul.plain.grants li { display: flex; align-items: flex-start; justify-content: sp
 
 /* call sheets */
 .cs-strip { display: grid; grid-template-columns: 1.1fr 1.6fr 1fr auto; gap: 20px; align-items: center; margin-bottom: 16px; padding: 18px 20px; border-radius: var(--r-lg);
-  border: 1px solid transparent; background: linear-gradient(180deg, var(--ink-3), var(--ink-2)) padding-box, linear-gradient(120deg, rgba(242, 192, 77, .55), rgba(242, 192, 77, .08) 60%) border-box; }
+  border: 1px solid transparent; background: linear-gradient(180deg, var(--ink-3), var(--ink-2)) padding-box, linear-gradient(120deg, color-mix(in srgb, var(--gold-400) 55%, transparent), color-mix(in srgb, var(--gold-400) 8%, transparent) 60%) border-box; }
 .cs-strip .lbl, .cs-mine .lbl { font: 500 12px var(--sans); letter-spacing: 0; color: var(--fg-4); }
 .cs-strip .cs-a .lbl { color: var(--gold-400); }
 .cs-strip .big { font: 600 34px/1.05 var(--serif); color: var(--fg); margin-top: 2px; font-variant-numeric: lining-nums tabular-nums; }

@@ -9,6 +9,7 @@
 <link rel="icon" href="/ui/favicon.png">
 <link rel="preload" href="/ui/fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/ui/fonts/SourceSerif4-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/ui/theme.js"></script>
 <link rel="stylesheet" href="/ui/studio.css">
 </head>
 <body class="gate-page">
@@ -47,7 +48,7 @@
   // 2.0.0: the bridge in 3D; signing in takes you across it. Without it (an older machine, reduced motion) the drawn bridge stays.
   let still = matchMedia("(prefers-reduced-motion: reduce)").matches; try { still = still || localStorage.getItem("sb-motion") === "still"; } catch (e) { /* storage is off */ }
   if (!still) try {
-    const { createScene } = await import("/ui/scene3d.js"), stage = document.querySelector(".gate-stage"), gl = createScene({ shot: "gate" });
+    const { createScene } = await import("/ui/scene3d.js"), stage = document.querySelector(".gate-stage"), gl = createScene({ shot: "gate" }); gl.theme(window.SB_THEME && SB_THEME.three);
     stage.classList.add("has-gl"); gl.mount(stage, "gate");
     window.crossOver = async () => { try { sessionStorage.setItem("sb-intro", "1"); } catch (e) { /* storage is off */ } document.body.classList.add("crossing"); await gl.crossOver(1600); };
   } catch (e) { /* the drawn bridge stays */ }

@@ -25,16 +25,16 @@ const SHOTS = {
 };
 
 const waterShader = {
-  name: "Water", uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, time: { value: 0 } },
+  name: "Water", uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, time: { value: 0 }, wash: { value: new Vector3(.95, .85, .5) } },
   vertexShader: `uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vW;
     void main(){ vUv = textureMatrix * vec4(position,1.); vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-  fragmentShader: `uniform sampler2D tDiffuse; uniform float time; varying vec4 vUv; varying vec3 vW;
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float time; uniform vec3 wash; varying vec4 vUv; varying vec3 vW;
     float w(vec2 p){ p *= 1.5; return sin(p.x*.9+time*.7)*.5 + sin(p.y*1.7-time*.55+p.x*.3)*.35 + sin((p.x+p.y)*3.1+time*1.1)*.15; }
     void main(){
       float d = distance(cameraPosition, vW), k = clamp(1. - d/130., 0., 1.);
       vec2 n = vec2(w(vW.xz) - w(vW.xz+vec2(.35,0.)), w(vW.xz) - w(vW.xz+vec2(0.,.35)));
       vec4 u = vUv; float far = clamp(d/60., .18, 1.); u.x += n.x*.016*u.w*far; u.y += n.y*.05*u.w*far;
-      vec3 c = texture2DProj(tDiffuse, u).rgb * vec3(.95,.85,.5);
+      vec3 c = texture2DProj(tDiffuse, u).rgb * wash;
       float graze = pow(1. - clamp(normalize(cameraPosition - vW).y, 0., 1.), 2.2);
       vec3 deep = vec3(.004,.003,.008);
       gl_FragColor = vec4(mix(deep, c, .26 + .5*graze), clamp(1.25 - d/105., 0., 1.));
@@ -58,14 +58,15 @@ export function createScene({ shot = "home", calm = false } = {}) {
   const camera = new PerspectiveCamera(44, 1, .1, 420);
 
   /* light the gold with a small painted room: purple below and behind, warm above, so the metal has something to reflect */
-  const env = new Scene();
-  const panel = (color, k, w, h, p) => { const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(color).multiplyScalar(k), side: DoubleSide })); m.position.set(...p); m.lookAt(0, 0, 0); env.add(m); };
+  const env = new Scene(), lamps3 = [];
+  const panel = (color, k, w, h, p) => { const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(color).multiplyScalar(k), side: DoubleSide })); m.position.set(...p); m.lookAt(0, 0, 0); env.add(m); lamps3.push([m.material, color, k]); };
   env.add(new Mesh(new SphereGeometry(40, 16, 12), new MeshBasicMaterial({ color: 0x07060a, side: BackSide })));
   panel("#ffe2a0", 9, 26, 5, [0, 22, 6]); panel("#ffd27a", 5, 6, 22, [-24, 4, 12]); panel("#7a3fe0", 7, 40, 9, [6, -7, -22]); panel("#8a55ff", 3, 8, 14, [26, 2, -6]);
-  const pm = new PMREMGenerator(renderer); scene.environment = pm.fromScene(env, .02).texture; pm.dispose();
+  const relight = () => { const pm = new PMREMGenerator(renderer), old = scene.environment; scene.environment = pm.fromScene(env, .02).texture; pm.dispose(); if (old) old.dispose(); }; relight();
 
   const gold = new MeshStandardMaterial({ color: 0xe0a83e, metalness: 1, roughness: .27, envMapIntensity: 1.25 });
   const dark = new MeshStandardMaterial({ color: 0x1a1410, metalness: .85, roughness: .5, envMapIntensity: .8 });
+  const lampMat = new MeshBasicMaterial({ color: new Color(3.2, 2.2, 1.0) }), sparkMat = new MeshBasicMaterial({ color: new Color(5, 3.6, 1.6) });
   const lit = new MeshBasicMaterial({ color: new Color(1.9, 1.25, .5) });
   const bridge = new Group(); scene.add(bridge);
 
@@ -82,7 +83,7 @@ export function createScene({ shot = "home", calm = false } = {}) {
   for (let x = -148; x <= 148; x += 4) for (const z of [-RIB - .5, RIB + .5]) lamps.push(q => q.position.set(x, .62, z));
   for (const x of [-140, -112, -84, -56, -HALF, HALF, 56, 84, 112, 140]) piers.push(q => { q.position.set(x, (WATER - 2) / 2 - .5, 0); q.scale.set(Math.abs(x) === HALF ? 2.6 : 1.5, Math.abs(WATER) + 2, RIB * 2 + 1.6); });
   many(new CylinderGeometry(.045, .045, 1, 6), gold, hangers); many(new CylinderGeometry(.13, .13, 1, 8), gold, braces);
-  many(new BoxGeometry(1, 1, 1), dark, piers); many(new SphereGeometry(.085, 8, 6), new MeshBasicMaterial({ color: new Color(3.2, 2.2, 1.0) }), lamps);
+  many(new BoxGeometry(1, 1, 1), dark, piers); many(new SphereGeometry(.085, 8, 6), lampMat, lamps);
   const deck = new Mesh(new BoxGeometry(320, .5, RIB * 2 + 1.8), dark); deck.position.y = -.1; bridge.add(deck);
   for (const z of [-RIB - .9, RIB + .9]) { const e = new Mesh(new BoxGeometry(320, .07, .07), lit); e.position.set(0, .18, z); bridge.add(e); }
 
@@ -93,17 +94,17 @@ export function createScene({ shot = "home", calm = false } = {}) {
   const pages = new InstancedMesh(sheet, new MeshStandardMaterial({ map: paper, emissiveMap: paper, side: DoubleSide, roughness: .85, metalness: 0, emissive: 0xfff0d2, emissiveIntensity: .5, envMapIntensity: .7 }), N);
   pages.frustumCulled = false; scene.add(pages);
   const seeds = Array.from({ length: N }, (_, i) => ({ o: i / N, z: ((i * 7919) % 100) / 100 * 4.4 - 2.2, h: 2 + ((i * 6151) % 100) / 100 * 5.2, r: ((i * 3571) % 100) / 100 * 6.28, s: .75 + ((i * 2203) % 100) / 100 * .5 }));
-  const sparks = new InstancedMesh(new SphereGeometry(.16, 8, 6), new MeshBasicMaterial({ color: new Color(5, 3.6, 1.6) }), 10); sparks.frustumCulled = false; scene.add(sparks);
+  const sparks = new InstancedMesh(new SphereGeometry(.16, 8, 6), sparkMat, 10); sparks.frustumCulled = false; scene.add(sparks);
 
   /* dust in the light, and a purple dawn behind the far bank */
   const D = 260, dp = new Float32Array(D * 3); let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < D; i++) { dp[i * 3] = rnd() * 110 - 55; dp[i * 3 + 1] = rnd() * 26 - 3; dp[i * 3 + 2] = rnd() * 60 - 26; }
   const dg = new BufferGeometry(); dg.setAttribute("position", new BufferAttribute(dp, 3));
   const dust = new Points(dg, new PointsMaterial({ color: 0xffd9a0, size: .06, transparent: true, opacity: .38, blending: AdditiveBlending, depthWrite: false })); scene.add(dust);
-  const sky = new Mesh(new SphereGeometry(300, 32, 20), new ShaderMaterial({ side: BackSide, depthWrite: false, fog: false,
+  const sky = new Mesh(new SphereGeometry(300, 32, 20), new ShaderMaterial({ side: BackSide, depthWrite: false, fog: false, uniforms: { ca: { value: new Vector3(.055, .012, .17) }, cb: { value: new Vector3(.42, .17, .035) } },
     vertexShader: "varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }",
-    fragmentShader: `varying vec3 d; void main(){ float h = d.y, a = pow(max(0., dot(normalize(vec3(d.x,0.,d.z)), normalize(vec3(.55,0.,-1.)))), 3.);
-      vec3 c = vec3(.0016,.0014,.002); c += vec3(.055,.012,.17)*exp(-abs(h)*9.)*a*.62; c += vec3(.42,.17,.035)*exp(-abs(h)*46.)*a*.30; gl_FragColor = vec4(c,1.);
+    fragmentShader: `uniform vec3 ca, cb; varying vec3 d; void main(){ float h = d.y, a = pow(max(0., dot(normalize(vec3(d.x,0.,d.z)), normalize(vec3(.55,0.,-1.)))), 3.);
+      vec3 c = vec3(.0016,.0014,.002); c += ca*exp(-abs(h)*9.)*a*.62; c += cb*exp(-abs(h)*46.)*a*.30; gl_FragColor = vec4(c,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` })); scene.add(sky);
@@ -163,6 +164,14 @@ export function createScene({ shot = "home", calm = false } = {}) {
     unmount() { ro.disconnect(); io.disconnect(); host = null; canvas.remove(); if (raf) cancelAnimationFrame(raf); raf = 0; },
     scroll(v) { tScroll = Math.max(0, Math.min(1, v)); },
     crossOver(ms = 1500) { return new Promise(res => { if (calm || dead || !host) return res(); fly = { at: performance.now(), ms, from: camera.position.clone(), look: look.clone(), done: res }; wake(); setTimeout(res, ms + 700); }); },
+    /* t: SB_THEME.three, or null for Classic */
+    theme(t) {
+      const w = t && new Color(t.warm), tint = (m, r, g, b, k) => t ? m.color.copy(w).multiplyScalar(k) : m.color.setRGB(r, g, b);
+      gold.color.set(t ? t.metal : 0xe0a83e); gold.roughness = t ? .36 : .27; tint(lit, 1.9, 1.25, .5, 1.5); tint(lampMat, 3.2, 2.2, 1, 2.6); tint(sparkMat, 5, 3.6, 1.6, 4); dust.material.color.set(t ? t.warm : 0xffd9a0);
+      sky.material.uniforms.ca.value.set(...(t ? t.sky : [.055, .012, .17])); sky.material.uniforms.cb.value.set(...(t ? t.glow : [.42, .17, .035]));
+      const n = w && w.clone().lerp(new Color(t.metal), .35); water.material.uniforms.wash.value.set(...(t ? [n.r, n.g, n.b] : [.95, .85, .5]));
+      lamps3.forEach(([m, c, k], i) => m.color.set(t ? (i < 2 ? t.warm : t.far) : c).multiplyScalar(k)); relight(); if (!raf && host) { step(0); draw(); }
+    },
     still(t, n = 90) { cancelAnimationFrame(raf); raf = 0; dead = true; for (let i = 0; i < n; i++) step(t / n); size(); draw(); },
   };
 }

@@ -64,9 +64,9 @@ const ACTS = {
   point: [2.6, (t, a) => { const k = ease(t / .3) * (1 - ease((t - 2.2) / .35)); a.lhx = mix(-1.42, -1.72, k); a.lhy = mix(-.52, .28, k); a.lhz = .5; a.lc = 1; a.pt = k; a.lr = 1.35 * k; a.gx = -.8 * k; a.ry = -.25 * k; a.bl = .1 * k; a.smile = 1; }],
 };
 
-function stripes() {
+function stripes(light = ["#fff0bd", "#f6cf63", "#d99f30", "#a8761a"]) {
   const c = document.createElement("canvas"); c.width = 1024; c.height = 128; const g = c.getContext("2d"); g.fillStyle = "#0d0815"; g.fillRect(0, 0, 1024, 128);
-  const m = g.createLinearGradient(0, 0, 0, 128); [[0, "#fff0bd"], [.35, "#f6cf63"], [.7, "#d99f30"], [1, "#a8761a"]].forEach(([k, v]) => m.addColorStop(k, v)); g.fillStyle = m;
+  const m = g.createLinearGradient(0, 0, 0, 128); light.map((v, i) => [[0, .35, .7, 1][i], v]).forEach(([k, v]) => m.addColorStop(k, v)); g.fillStyle = m;
   for (let x = -60; x < 1100; x += 172) { g.beginPath(); g.moveTo(x + 70, 0); g.lineTo(x + 156, 0); g.lineTo(x + 86, 128); g.lineTo(x, 128); g.fill(); }
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 8; return t;
 }
@@ -117,9 +117,9 @@ export function createJonny({ calm = false, on = () => {} } = {}) {
   const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "low-power", failIfMajorPerformanceCaveat: !window.__sbForceGL });
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1; renderer.setClearColor(0, 0);
   const scene = new Scene(), camera = new PerspectiveCamera(24, 1, .1, 60);
-  const room = new Scene(), panel = (c, k, w, h, p) => { const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(c).multiplyScalar(k), side: DoubleSide })); m.position.set(...p); m.lookAt(0, 0, 0); room.add(m); };
+  const lamps = [], room = new Scene(), panel = (c, k, w, h, p) => { const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(c).multiplyScalar(k), side: DoubleSide })); m.position.set(...p); m.lookAt(0, 0, 0); room.add(m); lamps.push([m.material, c, k]); };
   room.add(new Mesh(new SphereGeometry(30, 16, 12), new MeshBasicMaterial({ color: 0x0b0910, side: BackSide }))); panel("#fff1d0", 9, 9, 5, [-7, 11, 9]); panel("#ffdf9a", 5, 3, 14, [13, 3, 8]); panel("#8a4dff", 8, 16, 8, [4, 1, -13]); panel("#a06bff", 4, 4, 12, [-14, 0, -3]); panel("#ffe9c0", 1.6, 18, 3, [0, -9, 8]);
-  const pm = new PMREMGenerator(renderer); scene.environment = pm.fromScene(room, .03).texture; pm.dispose();
+  const relight = () => { const pm = new PMREMGenerator(renderer), old = scene.environment; scene.environment = pm.fromScene(room, .03).texture; pm.dispose(); if (old) old.dispose(); }; relight();
   scene.add(new HemisphereLight(0xfff0d8, 0x2a1748, .7)); const key = new DirectionalLight(0xfff0d2, 2.1); key.position.set(-3, 5, 7); scene.add(key); const rim = new DirectionalLight(0x9b62ff, 3.2); rim.position.set(4, 2.5, -5); scene.add(rim); const kiss = new PointLight(0xffd27a, 0, 6); kiss.position.set(0, 1.7, 1.4); scene.add(kiss);
 
   const gold = new MeshStandardMaterial({ color: 0xf0b942, metalness: 1, roughness: .2 }), lip = new MeshStandardMaterial({ color: 0xf6c95a, metalness: .55, roughness: .3, emissive: 0x7a5210, emissiveIntensity: .75 });
@@ -134,8 +134,9 @@ export function createJonny({ calm = false, on = () => {} } = {}) {
   const bolt = new Mesh(new CylinderGeometry(.075, .075, .5, 24), gold); bolt.rotation.x = PI / 2; bolt.position.set(-.9, 1.06, 0); body.add(bolt);
   function uv(g, w, h, flip) { const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / w + .5; u.setXY(i, flip ? 1 - x : x, p.getY(i) / h + .5); } }
 
+  const irisMat = new MeshStandardMaterial({ color: 0x6b3fc0, roughness: .3 });
   const eyes = [-1, 1].map(s => { const g = new Group(); g.position.set(s * .4, .2, Z - .02); const ball = new Mesh(new SphereGeometry(1, 36, 26), new MeshPhysicalMaterial({ color: 0xffffff, roughness: .16, clearcoat: 1 })); ball.scale.set(.235, .285, .1); g.add(ball);
-    const pup = new Group(), iris = new Mesh(new SphereGeometry(1, 28, 18), new MeshStandardMaterial({ color: 0x6b3fc0, roughness: .3 })), black = new Mesh(new SphereGeometry(1, 28, 18), new MeshPhysicalMaterial({ color: 0x07040b, roughness: .08, clearcoat: 1 })), glint = new Mesh(new CircleGeometry(.036, 18), new MeshBasicMaterial({ color: 0xffffff })), g2 = new Mesh(new CircleGeometry(.017, 14), glint.material);
+    const pup = new Group(), iris = new Mesh(new SphereGeometry(1, 28, 18), irisMat), black = new Mesh(new SphereGeometry(1, 28, 18), new MeshPhysicalMaterial({ color: 0x07040b, roughness: .08, clearcoat: 1 })), glint = new Mesh(new CircleGeometry(.036, 18), new MeshBasicMaterial({ color: 0xffffff })), g2 = new Mesh(new CircleGeometry(.017, 14), glint.material);
     iris.scale.set(.128, .142, .03); black.scale.set(.092, .104, .036); glint.position.set(.042, .05, .046); g2.position.set(-.034, -.042, .046); pup.add(iris, black, glint, g2); pup.position.z = .088; g.add(pup); g.pup = pup; body.add(g); return g; });
   const lids = [-1, 1].map(s => { const m = new Mesh(new TorusGeometry(.2, .024, 10, 26, PI * .8), lip); m.rotation.z = PI * 1.1; m.position.set(s * .4, .3, Z + .02); m.visible = false; body.add(m); return m; });
   const brows = [-1, 1].map(s => { const g = new Group(), m = new Mesh(new TorusGeometry(.3, .036, 12, 26, PI * .46), gold); m.rotation.z = PI * .27; m.position.y = -.26; g.add(m); [0, 1].forEach(k => { const e = new Mesh(new SphereGeometry(.036, 12, 10), gold), q = PI * (.27 + k * .46); e.position.set(cos(q) * .3, sin(q) * .3 - .26, 0); g.add(e); }); g.position.set(s * .4, .56, Z + .06); body.add(g); return g; });
@@ -148,13 +149,14 @@ export function createJonny({ calm = false, on = () => {} } = {}) {
   const FLOOR = -1.62;
 
   /* light and magic: a pool of light, a beam, and stardust */
-  const glow = (w, h, frag) => new Mesh(new PlaneGeometry(w, h), new ShaderMaterial({ transparent: true, depthWrite: false, premultipliedAlpha: true, blending: AdditiveBlending, uniforms: { k: { value: 0 } }, vertexShader: "varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", fragmentShader: `varying vec2 v; uniform float k; void main(){ ${frag} }` }));
+  const hue = new Vector3(1, .85, .57), dustHue = new Vector3(1, .72, .25);
+  const glow = (w, h, frag) => new Mesh(new PlaneGeometry(w, h), new ShaderMaterial({ transparent: true, depthWrite: false, premultipliedAlpha: true, blending: AdditiveBlending, uniforms: { k: { value: 0 }, tint: { value: hue } }, vertexShader: "varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", fragmentShader: `varying vec2 v; uniform float k; uniform vec3 tint; void main(){ ${frag} }` }));
   const shade = new Mesh(new PlaneGeometry(3.6, .8), new ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { k: { value: .6 } }, vertexShader: glow(1, 1, "").material.vertexShader, fragmentShader: "varying vec2 v; uniform float k; void main(){ float d = length((v - .5) * 2.); gl_FragColor = vec4(0., 0., 0., k * smoothstep(1., 0., d)); }" })); shade.position.set(0, FLOOR - .02, -.3); scene.add(shade);
-  const pool = glow(4.8, 1.1, "float d = length((v - .5) * 2.); float a = smoothstep(1., .1, d) * k * .3; gl_FragColor = vec4(vec3(1., .8, .45) * a, 0.);"); pool.position.set(0, FLOOR - .03, -.35); scene.add(pool);
-  const beam = glow(4.6, 6.4, "float w = mix(.95, .12, v.y); float x = abs(v.x - .5) * 2.; float a = smoothstep(w, w * .25, x) * smoothstep(0., .12, v.y) * smoothstep(1., .55, v.y) * k * .11; gl_FragColor = vec4(vec3(1., .85, .58) * a, 0.);"); beam.position.set(0, FLOOR + 3, -.9); scene.add(beam);
+  const pool = glow(4.8, 1.1, "float d = length((v - .5) * 2.); float a = smoothstep(1., .1, d) * k * .3; gl_FragColor = vec4(tint * vec3(1., .94, .8) * a, 0.);"); pool.position.set(0, FLOOR - .03, -.35); scene.add(pool);
+  const beam = glow(4.6, 6.4, "float w = mix(.95, .12, v.y); float x = abs(v.x - .5) * 2.; float a = smoothstep(w, w * .25, x) * smoothstep(0., .12, v.y) * smoothstep(1., .55, v.y) * k * .11; gl_FragColor = vec4(tint * a, 0.);"); beam.position.set(0, FLOOR + 3, -.9); scene.add(beam);
   const M = 320, dp = new Float32Array(M * 3), ds = new Float32Array(M), dust = [...Array(M)].map(() => ({ life: 0, max: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, s: 1, w: 0 })), dg = new BufferGeometry(); dg.setAttribute("position", new BufferAttribute(dp, 3)); dg.setAttribute("size", new BufferAttribute(ds, 1));
-  const stars = new Points(dg, new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { px: { value: 1 } }, vertexShader: "attribute float size; uniform float px; void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_PointSize = size * px; }",
-    fragmentShader: "void main(){ vec2 p = abs(gl_PointCoord - .5) * 2.; float s = max(0., 1. - length(p)); float x = max(0., 1. - (p.x * 9. + p.y)) + max(0., 1. - (p.y * 9. + p.x)); float a = s * s * .5 + s * x; if (a < .01) discard; gl_FragColor = vec4(mix(vec3(1., .72, .25), vec3(1., .97, .85), clamp(a, 0., 1.)) * a, a * .7); }" })); stars.frustumCulled = false; stars.renderOrder = 5; scene.add(stars);
+  const stars = new Points(dg, new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { px: { value: 1 }, tint: { value: dustHue } }, vertexShader: "attribute float size; uniform float px; void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_PointSize = size * px; }",
+    fragmentShader: "uniform vec3 tint; void main(){ vec2 p = abs(gl_PointCoord - .5) * 2.; float s = max(0., 1. - length(p)); float x = max(0., 1. - (p.x * 9. + p.y)) + max(0., 1. - (p.y * 9. + p.x)); float a = s * s * .5 + s * x; if (a < .01) discard; gl_FragColor = vec4(mix(tint, vec3(1., .97, .85), clamp(a, 0., 1.)) * a, a * .7); }" })); stars.frustumCulled = false; stars.renderOrder = 5; scene.add(stars);
   let di = 0; const spark = (x, y, vx, vy, s, l) => { const d = dust[di = (di + 1) % M]; Object.assign(d, { x: x + fig.position.x, y, z: .5 + random() * .4, vx, vy, s, life: l, max: l, w: random() * 9 }); };
   const burst = (x, y, n, k) => { for (let i = 0; i < n; i++) { const a = random() * PI * 2, v = (1 + random() * 2.6) * k; spark(x + (random() - .5) * 1.4 * k, y, cos(a) * v, sin(a) * v * .8 + 1.1, (.13 + random() * .26) * (k > 1.5 ? 1.7 : 1), .7 + random() * (k > 1.5 ? 1.7 : 1)); } };
 
@@ -224,9 +226,14 @@ export function createJonny({ calm = false, on = () => {} } = {}) {
     mood(m) { m = MOODS[m] ? m : "idle"; if (m !== mood) { mood = m; moodT = 0; wake(); } },
     play(name, ...then) { queue = then; play(name); },
     light(v) { lite = v; wake(); },
-    /* how he's finished: "lacquer" (polished) or "satin" (soft light, no hard shine) */
-    finish(f) { const s = f === "satin"; gold.color.set(s ? 0xd2ad6c : 0xf0b942); gold.roughness = s ? .44 : .2; lip.color.set(s ? 0xdcb97a : 0xf6c95a); lacquer.color.set(s ? 0x17131c : 0x1b0d33); lacquer.roughness = s ? .72 : .34; lacquer.clearcoat = s ? .12 : 1; lacquer.clearcoatRoughness = s ? .6 : .08;
-      patent.roughness = s ? .42 : .16; patent.clearcoat = s ? .35 : 1; band.roughness = s ? .55 : .3; cloth.color.set(s ? 0x4b3270 : 0x5b27b0); draw(); },
+    /* t: SB_THEME.three, or null for Classic lacquer. Themes put him in satin: soft light, no hard shine. */
+    theme(t) {
+      const s = !!t, m = t && new Color(t.metal); gold.color.set(s ? t.metal : 0xf0b942); gold.roughness = s ? .4 : .2; lip.color.set(s ? t.metal : 0xf6c95a); if (s) { lip.color.lerp(new Color(t.warm), .3); lip.emissive.copy(m).multiplyScalar(.28); } else lip.emissive.set(0x7a5210);
+      lacquer.color.set(s ? t.body : 0x1b0d33); lacquer.roughness = s ? .7 : .34; lacquer.clearcoat = s ? .14 : 1; lacquer.clearcoatRoughness = s ? .6 : .08; patent.roughness = s ? .4 : .16; patent.clearcoat = s ? .4 : 1; cloth.color.set(s ? t.cloth : 0x5b27b0);
+      const v = (x, c) => x.set(c.r, c.g, c.b); if (s) { v(hue, new Color(t.warm)); v(dustHue, new Color(t.metal).lerp(new Color(t.warm), .4)); } else { hue.set(1, .85, .57); dustHue.set(1, .72, .25); } irisMat.color.set(s ? t.far : 0x6b3fc0);
+      const hex = (k, c = "#ffffff") => "#" + new Color(t.metal).lerp(new Color(c), k).getHexString(), old = band.map; band.map = s ? stripes([hex(.5, t.warm), hex(.18, t.warm), hex(0), hex(.28, "#000000")]) : stripes(); old.dispose(); band.roughness = s ? .5 : .3;
+      rim.color.set(s ? t.far : 0x9b62ff); key.color.set(s ? t.warm : 0xfff0d2); kiss.color.set(s ? t.warm : 0xffd27a); lamps.forEach(([p, c, k], i) => p.color.set(s ? (i === 2 || i === 3 ? t.far : t.warm) : c).multiplyScalar(k)); relight(); if (host) draw();
+    },
     mouth(open, wide = 1) { voice = open == null ? null : { open, wide }; wake(); },
     burst(x = 0, y = 1, n = 40, k = 1.2) { burst(x, y, n, k); wake(); },
     /* for tests and films: stop the clock and move it by hand */
