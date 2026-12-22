@@ -19,17 +19,17 @@ function screenplay(recent) {
   let scene = 0;
   const spreads = groups.map(({ g, tools }, i) => {
     const last = (recent || []).filter(r => tools.some(t => t.id === r.tool)).slice(0, 2);
-    const left = el("div", { class: "pg pg-l" }, el("span", { class: "no" }, i * 2 + 1), el("div", { class: "slug" }, `INT. ${g.toUpperCase()} - DAY`), el("p", { class: "act" }, BOOK_SAYS[g] || ""),
+    const left = el("div", { class: "bkpg bkpg-l" }, el("span", { class: "no" }, i * 2 + 1), el("div", { class: "slug" }, `INT. ${g.toUpperCase()} - DAY`), el("p", { class: "act" }, BOOK_SAYS[g] || ""),
       last.length ? [el("p", { class: "act" }, "On the desk, still open:"), last.map(r => el("p", { class: "dlg" }, el("a", { href: `#/run/${r.tool}/${r.id}` }, r.title), el("small", {}, ago(r.created))))] : null);
-    const right = el("div", { class: "pg pg-r" }, el("span", { class: "no" }, i * 2 + 2), tools.map(t => { const [c, label] = status(t);
+    const right = el("div", { class: "bkpg bkpg-r" }, el("span", { class: "no" }, i * 2 + 2), tools.map(t => { const [c, label] = status(t);
       return el("a", { class: "sc", href: `#/tool/${t.id}` }, el("b", {}, el("i", {}, ++scene), t.name.toUpperCase()), el("span", {}, t.tagline), el("small", { class: c }, `(${label[0].toLowerCase()}${label.slice(1)})`)); }),
       i === groups.length - 1 ? el("div", { class: "fin" }, "FADE OUT.") : el("div", { class: "fin" }, "CUT TO:"));
     return { g, left, right };
   });
-  const cover = el("div", { class: "pg pg-r cover" }, el("img", { src: "/ui/logo.png", alt: "" }), el("b", {}, "The Suite"), el("span", {}, "Open the script"));
-  const inside = el("div", { class: "pg pg-l lining" });
+  const cover = el("div", { class: "bkpg bkpg-r cover" }, el("img", { src: "/ui/logo.png", alt: "" }), el("b", {}, "The Suite"), el("span", {}, "Open the script"));
+  const inside = el("div", { class: "bkpg bkpg-l lining" });
   const L = el("div", { class: "side-l" }), R = el("div", { class: "side-r" }), leaf = el("div", { class: "leaf", "aria-hidden": "true" });
-  const desk = el("div", { class: "book-in" }, el("div", { class: "book-shadow" }), el("div", { class: "stack stack-l" }), el("div", { class: "stack stack-r" }), L, R, leaf, el("div", { class: "gutter" }));
+  const desk = el("div", { class: "book-in" }, el("div", { class: "book-shadow" }), el("div", { class: "bkpile bkpile-l" }), el("div", { class: "bkpile bkpile-r" }), L, R, leaf, el("div", { class: "gutter" }));
   const say = el("span", { class: "sr", role: "status" });
   const tabs = el("div", { class: "rev", role: "group", "aria-label": "Departments" }, spreads.map((s, i) => el("button", { type: "button", style: `--c:${BOOK_TINT[i % 5]}`, onclick: () => go(i) }, s.g)));
   const prev = el("button", { type: "button", class: "turn", "aria-label": "Previous department", onclick: () => go(at - 1) }, icon("arrow")), next = el("button", { type: "button", class: "turn", "aria-label": "Next department", onclick: () => go(at + 1) }, icon("arrow"));
@@ -43,11 +43,11 @@ function screenplay(recent) {
     [...tabs.children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === at))); prev.disabled = at <= 0; next.disabled = at >= spreads.length - 1; };
 
   /* build the turning sheet: `front` faces you before the turn (it lies on the right), `back` after it (on the left) */
-  /* `.wide` is a full page wide: a page's margins are percentages of what holds it, so laid straight in a strip its text jumps to the corner */
+  /* `.full-page` is a full page wide: a page's margins are percentages of what holds it, so laid straight in a strip its text jumps to the corner */
   function sheet(front, back) {
     const hard = front === cover, n = hard ? 1 : N, lap = hard ? 0 : 1.6, W = R.clientWidth, w = W / n, strips = [];   /* the cover is one stiff board; `lap` hides the seams */
     const slice = (page, x, cls) => { const f = el("div", { class: "face " + cls }), c = page.cloneNode(true); c.querySelectorAll("a").forEach(a => a.removeAttribute("href"));
-      f.append(el("div", { class: "wide", style: `left:${-x}px;width:${W}px` }, c), el("i", { class: "shade" })); return f; };
+      f.append(el("div", { class: "full-page", style: `left:${-x}px;width:${W}px` }, c), el("i", { class: "shade" })); return f; };
     let host = leaf; leaf.replaceChildren();
     for (let k = 0; k < n; k++) { const s = el("div", { class: "strip", style: `width:${w + lap}px;left:${k ? w : 0}px` }); s.append(slice(front, k * w, "ff"), slice(back, W - (k + 1) * w - lap, "fb")); host.append(s); strips.push(s); host = s; }
     leaf.style.display = "";

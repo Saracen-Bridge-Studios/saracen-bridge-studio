@@ -40,6 +40,18 @@ def test_sign_in_never_waits_on_the_3d():
 
 def test_a_turning_page_keeps_its_margins_and_covers_the_page_below():
     # margins are percentages: a page laid straight in a narrow strip loses them, and its text jumps to the corner mid-turn
-    assert 'class: "wide"' in BOOK and "width:${W}px` }, c)" in BOOK and ".wide { position: absolute" in CSS
+    assert 'class: "full-page"' in BOOK and "width:${W}px` }, c)" in BOOK and ".face > .full-page { position: absolute" in CSS
     # in the same plane as the page below, the page below shows through the closed cover
     assert ".leaf { left: 50%; transform: translateZ(1px)" in CSS
+
+
+def test_the_book_never_restyles_the_tool_pages():
+    # 2.0.0 went out with `.wide`, `.stack` and `.pg` for the book: names the tool pages and Settings already used, so their panels
+    # collapsed over each other. A name the pages use may only be styled here through something that belongs to 2.0.0.
+    ours = {"hero", "has-gl", "span-art", "gate-page", "gate-stage", "main", "credits", "suite-title", "calm"}
+    pages = JS + "".join((UI / f).read_text(encoding="utf-8") for f in ("room.js", "room-meet.js", "room-callsheet.js"))
+    used = {c for q in re.findall(r"""class["\s]*[:=]\s*[`"']([^`"']+)""", pages) for c in re.split(r"[\s${}]+", q)}
+    rules = re.sub(r"/\*.*?\*/", "", CSS[CSS.index("*/", CSS.index("= 2.0.0 (Tim")) + 2:], flags=re.S)
+    first = {m for sel in re.findall(r"([^{}]+)\{", rules) if "@" not in sel for part in sel.split(",") for m in re.findall(r"^\s*\.([A-Za-z][\w-]*)", part)}
+    assert first, "no rules found"
+    assert not (first & used) - ours, f"these would restyle other pages: {sorted((first & used) - ours)}"

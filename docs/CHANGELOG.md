@@ -4,6 +4,10 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 2.0.1 (21 Dec 2026), tool pages and Settings laid out properly again
+- Fixed: on 2.0.0 the main panel on the tool pages sat on top of the panels below it, and Settings lost its two columns. The new script on Home used three style names (`wide`, `stack`, `pg`) that those pages already had. They now have their own names, and a test stops new styles from borrowing a page's names. (S-169)
+- Cause: the names came in with 2.0.0's last fix, after the check of every page. Every page was checked again for this release.
+
 ## 2.0.0 (21 Dec 2026), the bridge in 3D, and a script that turns its pages
 Tim, 21 Dec: "can we bring 3d, or book like animation to this site, it still has an older look to it isnt there ways to make this look like its from the future".
 - New: a real 3D bridge on the sign-in page and Home: gold arches, moving water that reflects them, and script pages drifting across. It follows the pointer, and scrolling Home moves you along it. Signing in flies you over the deck and into the Studio.
