@@ -287,7 +287,7 @@ async function jonAlive() {
   try { const m = await import(`/ui/scene3d.js?v=${VERSION}`); JON.fig = JON.fig || m.createJonny({ on: jonHeard }); } catch (e) { JON.fig = false; return; }
   jonPlace("enter"); jonPremiere();
 }
-function jonHeard(what) { if (what === "gone") { JON.fig = false; document.querySelectorAll(".has-3d").forEach(n => n.classList.remove("has-3d")); document.body.classList.remove("jon-3d"); } }
+function jonHeard(what) { if (JON.cue) JON.cue(what); if (what === "gone") { JON.fig = false; document.querySelectorAll(".has-3d").forEach(n => n.classList.remove("has-3d")); document.body.classList.remove("jon-3d"); } }
 function jonPlace(...acts) {
   if (!JON.fig) return; const to = ASK.open && ASK.node ? ASK.node.box.querySelector(".ask-stage") : JON.dock; if (!to) return;
   if (JON.fig.host && JON.fig.host !== to) JON.fig.host.classList.remove("has-3d");
@@ -298,11 +298,12 @@ function jonPremiere() {
   const today = new Date().toDateString(), home = /^(#\/?)?$/.test(location.hash);
   try { if (!home || !tipsOn() || localStorage.getItem("jon-premiere") === today) return; localStorage.setItem("jon-premiere", today); } catch (e) { return; }
   const d = JON.dock, h = new Date().getHours(), name = ((WEB.user || {}).name || "").split(" ")[0], hi = `Good ${h < 12 ? "morning" : h < 18 ? "afternoon" : "evening"}${name ? ", " + name : ""}.`;
-  d.dataset.scale = 2.4; d.classList.add("premiere"); JON.fig.resize(); JON.fig.light(1); JON.fig.play("enter", "bow", "snap");
   const card = el("div", { class: "jon-line", role: "status" }); document.body.append(card);
   const say = t => { card.textContent = t; card.classList.remove("in"); void card.offsetWidth; card.classList.add("in"); };
-  let over = false; const times = [setTimeout(() => say(jonIntro() + hi), 1700), setTimeout(() => say("Quiet on set…"), 4300), setTimeout(() => { say("And… action!"); JON.fig && JON.fig.burst(0, .4, 60, 2); }, 4950), setTimeout(() => end(), 6900)];
-  function end() { if (over) return; over = true; times.forEach(clearTimeout); d.classList.remove("premiere"); card.remove(); removeEventListener("hashchange", end); removeEventListener("pointerdown", end, true); if (JON.fig && !ASK.open) JON.fig.light(0); setTimeout(() => { delete d.dataset.scale; JON.fig && JON.fig.resize(); }, 900); }
+  let over = false; const times = [setTimeout(() => end(), 14000)];                      /* his words follow his moves, so a slow machine stays in step */
+  JON.cue = w => { if (over) return; if (w === "act:bow") say(jonIntro() + hi); else if (w === "act:snap") say("Quiet on set…"); else if (w === "clap") { say("And… action!"); JON.fig && JON.fig.burst(0, .7, 170, 2); times.push(setTimeout(end, 2000)); } else if (w === "gone") end(); };
+  function end() { if (over) return; over = true; JON.cue = null; times.forEach(clearTimeout); d.classList.remove("premiere"); card.remove(); removeEventListener("hashchange", end); removeEventListener("pointerdown", end, true); if (JON.fig && !ASK.open) JON.fig.light(0); setTimeout(() => { delete d.dataset.scale; JON.fig && JON.fig.resize(); }, 900); }
+  d.dataset.scale = 2.4; d.classList.add("premiere"); JON.fig.resize(); JON.fig.light(1); JON.fig.play("enter", "bow", "snap");
   addEventListener("hashchange", end); addEventListener("pointerdown", end, true);                 /* the moment you do anything, he gets out of the way */
 }
 function jonMood(m, ms) {   // talk | think | wave | hop | concern | null

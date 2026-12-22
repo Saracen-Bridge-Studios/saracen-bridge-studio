@@ -152,11 +152,11 @@ export function createJonny({ calm = false, on = () => {} } = {}) {
   const shade = new Mesh(new PlaneGeometry(3.6, .8), new ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { k: { value: .6 } }, vertexShader: glow(1, 1, "").material.vertexShader, fragmentShader: "varying vec2 v; uniform float k; void main(){ float d = length((v - .5) * 2.); gl_FragColor = vec4(0., 0., 0., k * smoothstep(1., 0., d)); }" })); shade.position.set(0, FLOOR - .02, -.3); scene.add(shade);
   const pool = glow(4.8, 1.1, "float d = length((v - .5) * 2.); float a = smoothstep(1., .1, d) * k * .55; gl_FragColor = vec4(vec3(1., .8, .45) * a, a * .6);"); pool.position.set(0, FLOOR - .03, -.35); scene.add(pool);
   const beam = glow(4.6, 6.4, "float w = mix(.95, .12, v.y); float x = abs(v.x - .5) * 2.; float a = smoothstep(w, w * .25, x) * smoothstep(0., .12, v.y) * smoothstep(1., .55, v.y) * k * .2; gl_FragColor = vec4(vec3(1., .85, .58) * a, a * .5);"); beam.position.set(0, FLOOR + 3, -.9); scene.add(beam);
-  const M = 150, dp = new Float32Array(M * 3), ds = new Float32Array(M), dust = [...Array(M)].map(() => ({ life: 0, max: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, s: 1, w: 0 })), dg = new BufferGeometry(); dg.setAttribute("position", new BufferAttribute(dp, 3)); dg.setAttribute("size", new BufferAttribute(ds, 1));
+  const M = 320, dp = new Float32Array(M * 3), ds = new Float32Array(M), dust = [...Array(M)].map(() => ({ life: 0, max: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, s: 1, w: 0 })), dg = new BufferGeometry(); dg.setAttribute("position", new BufferAttribute(dp, 3)); dg.setAttribute("size", new BufferAttribute(ds, 1));
   const stars = new Points(dg, new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { px: { value: 1 } }, vertexShader: "attribute float size; uniform float px; void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_PointSize = size * px; }",
     fragmentShader: "void main(){ vec2 p = abs(gl_PointCoord - .5) * 2.; float s = max(0., 1. - length(p)); float x = max(0., 1. - (p.x * 9. + p.y)) + max(0., 1. - (p.y * 9. + p.x)); float a = s * s * .5 + s * x; if (a < .01) discard; gl_FragColor = vec4(mix(vec3(1., .72, .25), vec3(1., .97, .85), clamp(a, 0., 1.)) * a, a * .7); }" })); stars.frustumCulled = false; stars.renderOrder = 5; scene.add(stars);
   let di = 0; const spark = (x, y, vx, vy, s, l) => { const d = dust[di = (di + 1) % M]; Object.assign(d, { x: x + fig.position.x, y, z: .5 + random() * .4, vx, vy, s, life: l, max: l, w: random() * 9 }); };
-  const burst = (x, y, n, k) => { for (let i = 0; i < n; i++) { const a = random() * PI * 2, v = (1 + random() * 2.6) * k; spark(x + (random() - .5) * 1.4 * k, y, cos(a) * v, sin(a) * v * .8 + 1.1, .13 + random() * .26, .7 + random() * 1); } };
+  const burst = (x, y, n, k) => { for (let i = 0; i < n; i++) { const a = random() * PI * 2, v = (1 + random() * 2.6) * k; spark(x + (random() - .5) * 1.4 * k, y, cos(a) * v, sin(a) * v * .8 + 1.1, (.13 + random() * .26) * (k > 1.5 ? 1.7 : 1), .7 + random() * (k > 1.5 ? 1.7 : 1)); } };
 
   /* the engine: moods + acts give targets, springs give the pose */
   const pose = { ...REST }, vel = Object.fromEntries(Object.keys(REST).map(k => [k, 0])), st = { gx: 0, gy: 0, hit: false, burst, on };
@@ -164,7 +164,7 @@ export function createJonny({ calm = false, on = () => {} } = {}) {
   const A = new Vector3(), B = new Vector3(), C = new Vector3();
   function targets(dt) {
     const a = { ...REST, lite }; a.gx = st.gx; a.gy = st.gy; MOODS[mood](moodT, a, st);
-    if (act) { const [len, f] = ACTS[act]; actT += dt; f(min(actT, len), a, st); if (actT >= len) { act = null; st.hit = false; if (queue.length) play(queue.shift()); } }
+    if (act) { const [len, f] = ACTS[act]; actT += dt; f(min(actT, len), a, st); if (actT >= len) { act = null; st.hit = false; if (queue.length) play(queue.shift()); else on("rest"); } }
     if (voice != null) { a.open = voice.open; a.wide = voice.wide; a.smile = .55; }
     else if (mood === "talk") { const s = T * 8.2, k = max(0, sin(s) * .6 + sin(s * 1.73 + 1) * .45) * (sin(T * 1.1) > -.82 ? 1 : 0); a.open = max(a.open, k * .62); a.wide = .86 + sin(s * .61) * .16; }
     return a;
@@ -205,12 +205,12 @@ export function createJonny({ calm = false, on = () => {} } = {}) {
   function loop(n) {
     raf = 0; if (dead || !host || !seen || document.hidden) return; const gap = max(0, n - last); last = n; acc += gap;
     /* standing about, 30 pictures a second is plenty and saves the battery; performing gets every frame */
-    const busy = act || mood !== "idle" || pose.lite > .3 || T - ptr.at < 1.5; if (busy || acc >= 30) { step(min(.05, acc / 1000)); draw(); acc = 0; }
+    const busy = act || mood !== "idle" || pose.lite > .3 || T - ptr.at < 1.5; if (busy || acc >= 30) { step(min(.12, acc / 1000)); draw(); acc = 0; }
     if (gap < 500 && ++count > 30) { slow = slow * .95 + gap * .05; if (count > 120 && slow > 40 && !window.__sbForceGL) { count = 0; slow = 0; if (ratio > 1) { ratio = 1; size(); } else { dead = true; canvas.remove(); on("gone"); return; } } }
     raf = requestAnimationFrame(loop);
   }
   const wake = () => { if (!raf && !dead && host && seen && !document.hidden && !calm) { last = performance.now(); raf = requestAnimationFrame(loop); } };
-  function play(name) { if (!ACTS[name]) return; act = name; actT = 0; st.hit = false; if (name === "enter") { pose.x = 4.6; vel.x = 0; } wake(); }
+  function play(name) { if (!ACTS[name]) return; act = name; actT = 0; st.hit = false; on("act:" + name); if (name === "enter") { pose.x = 4.6; vel.x = 0; } wake(); }
   const ro = new ResizeObserver(size), io = new IntersectionObserver(e => { seen = e[e.length - 1].isIntersecting; wake(); });
   document.addEventListener("visibilitychange", wake);
   addEventListener("pointermove", e => { if (!host || e.pointerType === "touch") return; const b = host.getBoundingClientRect(), dx = e.clientX - (b.left + b.width / 2), dy = (b.top + b.height * .45) - e.clientY, d = hypot(dx, dy) || 1, k = min(1, d / 240); ptr = { x: dx / d * k, y: dy / d * k, at: T }; }, { passive: true });

@@ -4,6 +4,19 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 2.1.0 (21 Dec 2026), Jonny in 3D
+Tim, 21 Dec: "Could we animate Johnny more give him a Hollywood voice maybe make this magical. It's Hollywood".
+- New: Jonny is a real 3D character: the same clapperboard, now lacquer and gold with white gloves, patent shoes and a bow tie. He breathes, blinks, glances at your pointer, straightens his tie, taps his foot and waves when you point at him.
+- New: he acts out what he's doing. He leans in while you type, thinks with a hand to his chin and stars circling, talks with his mouth and hands, looks worried when something fails, jumps when something works, and snaps his clapper when an answer is finished.
+- New: once a day, on Home, he walks on in a spotlight, takes a bow and calls "action" in a burst of gold dust. Click anything and he gets out of the way. With his tips off, he doesn't do it.
+- Changed: he writes with a touch of old Hollywood, in one short phrase at most, never in steps, figures, notes or bad news.
+- Motion: Still, a computer set to reduce motion, or one that can't draw him keeps the drawn Jonny. He runs at half rate when idle to save the battery. (S-170)
+- Not in this version: his speaking voice, which needs Tim's yes to download a voice model.
+
+## 2.0.1 (21 Dec 2026), tool pages and Settings laid out properly again
+- Fixed: on 2.0.0 the main panel on the tool pages sat on top of the panels below it, and Settings lost its two columns. The new script on Home used three style names (`wide`, `stack`, `pg`) that those pages already had. They now have their own names, and a test stops new styles from borrowing a page's names. (S-169)
+- Cause: the names came in with 2.0.0's last fix, after the check of every page. Every page was checked again for this release.
+
 ## 2.0.0 (21 Dec 2026), the bridge in 3D, and a script that turns its pages
 Tim, 21 Dec: "can we bring 3d, or book like animation to this site, it still has an older look to it isnt there ways to make this look like its from the future".
 - New: a real 3D bridge on the sign-in page and Home: gold arches, moving water that reflects them, and script pages drifting across. It follows the pointer, and scrolling Home moves you along it. Signing in flies you over the deck and into the Studio.
