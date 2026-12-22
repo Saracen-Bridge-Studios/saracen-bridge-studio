@@ -6,7 +6,7 @@ A Cloudflare container's disk is wiped whenever it goes to sleep, so the data fo
                    seed/SaracenStudioWeb.zip (the laptop's web data folder, zipped), unpack that instead
     push           copy the folder up now: files with rclone, each SQLite database through SQLite's own backup, so
                    a copy taken while the Studio is writing is still a whole, consistent database
-    watch PID      push every SYNC_SECONDS (120) while the Studio (PID) runs
+    watch PID      push every SYNC_SECONDS (120) while the Studio (PID) runs, and at once when a login or password changes
 
 R2 is reached with rclone. Its settings come from the container's environment:
     R2_ACCOUNT_ID, R2_BUCKET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY   (from the Worker's secrets)
@@ -81,6 +81,7 @@ def _excludes() -> list[str]:
 # container whose restore didn't finish.
 RESTORED = Path(os.environ.get("STUDIO_RESTORED_MARK", "/tmp/studio-restored"))
 SIGNINS = "web_users.json"
+PUSH_NOW = Path(os.environ.get("STUDIO_PUSH_MARK", "/tmp/studio-push-now"))
 
 
 def _list(path: str, tries: int = 6) -> list[str]:
@@ -202,7 +203,10 @@ def push() -> None:
 def watch(pid: int) -> None:
     every = int(os.environ.get("SYNC_SECONDS", "120"))
     while True:
-        time.sleep(every)
+        end = time.monotonic() + every                     # 2.5.0: sooner when the Studio asks (a login or password changed)
+        while time.monotonic() < end and not PUSH_NOW.exists():
+            time.sleep(min(1, every))
+        PUSH_NOW.unlink(missing_ok=True)                   # before the copy, so a change made during it asks again
         try:
             os.kill(pid, 0)
         except OSError:

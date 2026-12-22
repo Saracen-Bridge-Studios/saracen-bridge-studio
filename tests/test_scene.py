@@ -64,7 +64,8 @@ def test_the_book_never_restyles_the_tool_pages():
             "hero", "has-gl", "span-art", "gate-page", "gate-stage", "main", "credits", "suite-title", "calm",
             "jon-dock", "jon-3d", "jon-gl", "jon-line", "has-3d", "ask-stage",
             "ask", "ask-head", "ask-list", "ask-empty", "ask-compose", "ask-size", "msg", "ask-send",
-            "theme-btn", "theme-dot", "theme-row", "theme-pop", "theme-grid"}                # 2.1.0: Jonny's own
+            "theme-btn", "theme-dot", "theme-row", "theme-pop", "theme-grid",
+            "eq", "lounge-btn", "lounge-now", "lounge-pop", "lounge-row", "lounge-say", "lounge-vol"}   # 2.5.0: the Lounge; eq only inside its button                # 2.1.0: Jonny's own
     pages = JS + "".join((UI / f).read_text(encoding="utf-8") for f in ("room.js", "room-meet.js", "room-callsheet.js"))
     used = {c for q in re.findall(r"""class["\s]*[:=]\s*[`"']([^`"']+)""", pages) for c in re.split(r"[\s${}]+", q)}
     rules = re.sub(r"/\*.*?\*/", "", CSS[CSS.index("*/", CSS.index("= 2.0.0 (Tim")) + 2:], flags=re.S)

@@ -4,6 +4,12 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 2.5.0 (22 Dec 2026), the Lounge
+Tim: "maybe we should have a lounge feature where music like that plays softly in the background while you work with a volume and mute toggle".
+- New: Lounge, in the top bar of every page: play, mute and volume. It plays on as you move between pages, and remembers the volume and whether it was playing. It starts off. (S-184)
+- It drops back when anything else in the Studio makes sound, and only one Studio tab plays at a time. (S-184)
+- Fixed: a new password was copied to safe storage at the next two-minute round; it now goes within a second or two. (S-185)
+
 ## 2.4.4 (22 Dec 2026), music on, and kinder to ordinary laptops
 Tim: "Flawless but this is a 5090 laptop", "No music though", "Maybe a little button that says animations off", "where did the book opening animation and the bridge crossing animations go?".
 - Back: the bridge crossing. The studio gate (2.4.0) had replaced it; the ride now goes through the gate, down the lot, onto the deck and across the bridge, and the music's last chord lands over the water. (S-182)

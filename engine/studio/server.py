@@ -23,7 +23,7 @@ from starlette.concurrency import run_in_threadpool
 from . import web
 from . import agents, agreement, assist, bfi, bfiread, brandspot, budget, bugs, casting, coverage, estimates, schedreason, sales, fetch, finance, greenlight, incentive, jobs, keys, knowledge, llm, lookbook, lookups, ocr, producerfee, refdata, script, store, termsheet
 
-VERSION = "2.4.4"
+VERSION = "2.5.0"
 UI_DIR = refdata.app_root() / "ui"
 CATALOG = json.loads((refdata.app_root() / "tools" / "catalog.json").read_text(encoding="utf-8"))
 GENRES = json.loads((refdata.app_root() / "tools" / "genres.json").read_text(encoding="utf-8"))   # Tim's list (1.1.2)
@@ -118,7 +118,7 @@ UPSTREAM = 424
 
 def _asset_stamp() -> str:
     try:
-        m = max(int((UI_DIR / f).stat().st_mtime) for f in ("studio.js", "studio.css", "book.js", "scene3d.js", "theme.js"))
+        m = max(int((UI_DIR / f).stat().st_mtime) for f in ("studio.js", "studio.css", "lounge.js", "book.js", "scene3d.js", "theme.js"))
     except OSError:
         m = 0
     return f"{VERSION}-{m}"
@@ -135,7 +135,7 @@ def _download_name(name: str) -> dict:
 def _page(name: str) -> Response:
     html = (UI_DIR / name).read_text(encoding="utf-8")
     v = _asset_stamp()
-    for f in ("/ui/studio.js", "/ui/studio.css", "/ui/book.js", "/ui/scene3d.js", "/ui/theme.js"):
+    for f in ("/ui/studio.js", "/ui/studio.css", "/ui/lounge.js", "/ui/book.js", "/ui/scene3d.js", "/ui/theme.js"):
         html = html.replace(f'"{f}"', f'"{f}?v={v}"')
     return Response(html, media_type="text/html; charset=utf-8", headers={**NO_CACHE, "Cache-Control": "no-store"})
 

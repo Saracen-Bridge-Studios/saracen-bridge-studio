@@ -128,13 +128,33 @@ function themeList(cls) {
   box.addEventListener("keydown", e => { const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key]; if (!d) return; e.preventDefault(); const all = [...box.children], n = all[(all.indexOf(document.activeElement) + d + all.length) % all.length]; n.focus(); n.click(); });
   const heard = () => { if (box.isConnected) mark(); else removeEventListener("sb-theme", heard); }; addEventListener("sb-theme", heard); mark(); return box;
 }
-function themeMenu(e) {
-  const btn = e.currentTarget, old = document.querySelector(".theme-pop"); if (old) return old.shut();
-  const pop = themeList("theme-pop"), z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--uiz")) || 1, b = btn.getBoundingClientRect();
+/* a small panel under a top-bar button: one at a time; Escape, a click elsewhere or another page closes it */
+function dropFrom(btn, make) {
+  const old = document.querySelector(".theme-pop"), same = old && old.from === btn; if (old) old.shut(); if (same) return null;
+  const pop = make(), z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--uiz")) || 1, b = btn.getBoundingClientRect(); pop.from = btn;
   document.body.append(pop); pop.style.top = `${Math.round(b.bottom / z + 8)}px`; pop.style.left = `${Math.round(Math.max(8, Math.min(b.right / z - pop.offsetWidth, innerWidth / z - pop.offsetWidth - 8)))}px`;
   const away = ev => { if (!pop.contains(ev.target) && !btn.contains(ev.target)) pop.shut(); }, key = ev => { if (ev.key === "Escape") { ev.stopPropagation(); pop.shut(); btn.focus(); } }, gone = () => pop.shut();
   pop.shut = () => { pop.remove(); btn.setAttribute("aria-expanded", "false"); removeEventListener("pointerdown", away, true); removeEventListener("keydown", key, true); removeEventListener("hashchange", gone); removeEventListener("resize", gone); };
-  addEventListener("pointerdown", away, true); addEventListener("keydown", key, true); addEventListener("hashchange", gone); addEventListener("resize", gone); btn.setAttribute("aria-expanded", "true"); pop.querySelector("[aria-checked=true]").focus();
+  addEventListener("pointerdown", away, true); addEventListener("keydown", key, true); addEventListener("hashchange", gone); addEventListener("resize", gone); btn.setAttribute("aria-expanded", "true"); return pop;
+}
+function themeMenu(e) { const pop = dropFrom(e.currentTarget, () => themeList("theme-pop")); if (pop) pop.querySelector("[aria-checked=true]").focus(); }
+/* 2.5.0: the Lounge. The player is ui/lounge.js; this is its button and panel. */
+function loungeButton() {
+  if (!SB_LOUNGE.can) return null;
+  const b = el("button", { type: "button", class: "theme-btn lounge-btn", onclick: loungeMenu, title: "Lounge: music while you work", "aria-expanded": "false" }, el("span", { class: "eq", "aria-hidden": "true" }, el("i"), el("i"), el("i")), el("span", {}, "Lounge"));
+  const show = () => { if (b.isConnected || !b.seen) { b.classList.toggle("playing", SB_LOUNGE.on && !SB_LOUNGE.mute); b.setAttribute("aria-label", `Lounge, music ${SB_LOUNGE.on ? SB_LOUNGE.mute ? "muted" : "playing" : "off"}`); } else removeEventListener("sb-lounge", show); };
+  show(); b.seen = true; addEventListener("sb-lounge", show); return b;
+}
+function loungeMenu(e) {
+  const L = SB_LOUNGE, pop = dropFrom(e.currentTarget, () => {
+    const title = el("b", {}), by = el("span", { class: "muted small" }), play = el("button", { type: "button", class: "btn primary", onclick: () => L.toggle() }), next = L.many ? el("button", { type: "button", class: "btn", onclick: () => L.next() }, "Next") : null,
+      hush = el("button", { type: "button", class: "btn", onclick: () => L.hush() }), vol = el("input", { type: "range", min: "0", max: "100", step: "1", "aria-label": "Volume", oninput: () => L.volume(vol.value / 100) }), say = el("p", { class: "small lounge-say", role: "status" }),
+      box = el("div", { class: "theme-pop lounge-pop", role: "dialog", "aria-label": "Lounge" }, el("div", { class: "lounge-now" }, title, by), el("div", { class: "lounge-row" }, play, next, hush), el("label", { class: "lounge-vol" }, el("span", {}, "Volume"), vol), say);
+    const show = () => { if (box.seen && !box.isConnected) return removeEventListener("sb-lounge", show); box.seen = true; const t = L.track; title.textContent = `${t.by}, ${t.title}`; by.textContent = t.credit; play.textContent = L.on ? "Pause" : "Play"; hush.textContent = L.mute ? "Unmute" : "Mute"; hush.setAttribute("aria-pressed", String(L.mute));
+      if (document.activeElement !== vol) vol.value = Math.round(L.vol * 100); vol.style.setProperty("--v", `${L.mute ? 0 : Math.round(L.vol * 100)}%`); say.textContent = L.trouble; };
+    show(); addEventListener("sb-lounge", show); return box;
+  });
+  if (pop) pop.querySelector(".btn").focus();
 }
 addEventListener("sb-theme", () => { if (GL) GL.theme(SB_THEME.three); if (JON.fig) JON.fig.theme(SB_THEME.three); });
 let LOGO_N = 0;
@@ -872,6 +892,7 @@ function topbar(crumbs) {
   put(bar, el("div", { class: "crumbs" }, crumbs.map((c, i) => [i ? el("span", { class: "sep" }, "/") : null, i === crumbs.length - 1 ? el("b", {}, c) : el("span", {}, c)])),
     el("button", { type: "button", class: "search-trigger", onclick: openPalette, "aria-label": `Search (${navigator.platform.startsWith("Mac") ? "Command K" : "Ctrl K"})` }, icon("search"), el("span", {}, "Search tools, scripts, actions"), el("kbd", {}, navigator.platform.startsWith("Mac") ? "⌘ K" : "Ctrl K")),
     el("div", { class: "top-actions" },
+      loungeButton(),
       el("button", { type: "button", class: "theme-btn", onclick: themeMenu, title: "Theme", "aria-label": "Theme", "aria-expanded": "false" }, el("span", { class: "theme-dot", "aria-hidden": "true" }), el("span", {}, "Theme")),
       el("button", { type: "button", class: "bug-btn", onclick: reportBug, title: `Report a bug on this page (${crumbs[crumbs.length - 1]})`, "aria-label": "Report a bug on this page" }, icon("bug"), el("span", {}, "Report a bug")),
       el("a", { class: "icon-btn", href: "#/work", title: JOBS_ACTIVE ? `${plural(JOBS_ACTIVE, "AI job")} running or waiting. Open to see or stop them.` : "AI work", "aria-label": "AI work" }, icon("reel"), JOBS_ACTIVE ? el("span", { class: "badge" }, JOBS_ACTIVE) : null),

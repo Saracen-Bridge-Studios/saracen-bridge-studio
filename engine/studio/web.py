@@ -77,6 +77,11 @@ def _save(us: dict) -> None:
     except OSError:
         pass
     tmp.replace(f)
+    if _cloud():                    # 2.5.0: a login or password changed: ask cloud_sync to copy it to R2 now, not at the next two-minute round
+        try:
+            Path(os.environ.get("STUDIO_PUSH_MARK", "/tmp/studio-push-now")).touch()
+        except OSError:
+            pass
 
 
 # 1.3.15 audit: each check takes about 128 MB, so only a couple run at once; a flood of sign-ins waits its turn (or is
