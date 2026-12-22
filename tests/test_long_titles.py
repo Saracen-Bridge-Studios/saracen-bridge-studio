@@ -65,8 +65,10 @@ def test_a_studio_fault_says_what_it_is_and_what_to_do(client, monkeypatch):
 
 
 def test_jonny_knows_errors_are_the_studios_own():
-    from studio import assist
-    assert "never suggest waiting for traffic" in assist.RULES and "studio.log" in assist.RULES
+    from studio import assist, server
+    for on_web in (False, True):                                   # 1.6.0: what he's told depends on where the Studio runs
+        told = assist.system_prompt(server.CATALOG, {"web": on_web}, True)
+        assert "never suggest waiting for traffic" in told and ("studio.log" in told) is (not on_web)
 
 
 def test_reference_data_reads_from_many_threads_at_once():

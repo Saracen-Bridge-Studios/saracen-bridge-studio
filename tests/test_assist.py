@@ -143,7 +143,8 @@ def test_chat_puts_jons_documents_in_front_of_the_model(home, monkeypatch, fake)
         {"title": "07 GMOT Golden Test", "heading": "Purpose", "text": "The golden test checks the incentive engine.", "tool": tool}])
     r = TestClient(app).post("/api/assist/chat", json={"messages": [{"role": "user", "content": "What is the golden test?"}],
                                                          "page": {"title": "Location & Incentives", "path": "#/tool/incentives", "text": ""}})
-    assert json.loads(unquote(r.headers["x-sources"])) == [{"title": "07 GMOT Golden Test", "heading": "Purpose"}]
+    src = json.loads(unquote(r.headers["x-sources"]))
+    assert [(x["title"], x["heading"]) for x in src] == [("07 GMOT Golden Test", "Purpose")]
     system = SEEN[-1][3]["messages"][0]["content"]
     assert "[1] 07 GMOT Golden Test — Purpose" in system and "The golden test checks the incentive engine." in system
     assert "You are Jonny" in system

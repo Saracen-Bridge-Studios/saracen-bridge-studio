@@ -3634,7 +3634,7 @@ async function cloudCard() {
   };
   sw.addEventListener("click", async () => {
     const on = !c.enabled;
-    if (on && !(await modal({ icon: "cloud", title: "Send questions to the cloud?", body: [`With this on, what you ask Jonny${writing.checked ? ", and scripts sent for coverage," : ""} goes to ${c.providers[prov].maker} under your own account and are billed to it. The page you're on goes too, unless you switch off "Reads this page" in the chat.`, "Gemma on this computer stays available: switch this off at any time."], actions: [["Keep it local", false], ["Turn on", true, true]] }))) return;
+    if (on && !(await modal({ icon: "cloud", title: "Send questions to the cloud?", body: [`With this on, what you ask Jonny${writing.checked ? ", and scripts sent for coverage," : ""} goes to ${c.providers[prov].maker} under your own account and is billed to it. The page you're on, and any saved result open on it, go too, unless you switch off "Reads this page" in the chat.`, "Gemma on this computer stays available: switch this off at any time."], actions: [["Keep it local", false], ["Turn on", true, true]] }))) return;
     if (await save({ enabled: on })) toast(on ? "ai" : "ok", on ? `Cloud AI on: ${c.providers[c.provider].name}` : "Cloud AI off", on ? `Model ${c.model}. Answers are marked Cloud.` : "Everything runs on this computer again.");
   });
   card.append(
@@ -3652,7 +3652,7 @@ async function cloudCard() {
       } }, "Refresh the list")),
     gone,
     el("div", { class: "uses" },
-      el("label", {}, chat, el("span", {}, el("b", {}, "Ask Jonny chat"), el("small", {}, "Questions and the page you're on"))),
+      el("label", {}, chat, el("span", {}, el("b", {}, "Ask Jonny chat"), el("small", {}, "Questions, the page you're on, and the saved result open on it"))),
       el("label", {}, writing, el("span", {}, el("b", {}, "Writing tools"), el("small", {}, "Coverage. The whole script is sent")))),
     el("div", { class: "note PRELIMINARY" }, icon("lock"), " When this is on, what you send goes to ", warnName, " under your account. Leave writing tools off for confidential scripts. Your key stays on this computer, encrypted for your Windows account, and is never shown again."),
     el("div", { class: "row", style: "margin-top:18px" },
