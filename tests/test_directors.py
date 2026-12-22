@@ -34,7 +34,7 @@ def test_unvalued_names_never_crash_the_search():
 
 
 def test_casting_page_has_the_director_card():
-    assert "const directorCard = () =>" in JS and "directorCard()," in JS
+    assert "const directorCard = () =>" in JS and "b.append(directorCard())" in JS
     assert "search?who=director" in JS and 'pkgAttach("directors"' in JS
 
 
@@ -48,3 +48,15 @@ def test_wikidata_names_fill_the_gaps_and_link_the_valued():
     hit = casting.people_search("mantovani", "director")
     assert hit and hit[0]["valued"] is False and hit[0]["imdb_id"]
     assert not casting.people_search("christopher nolan", "director")    # valued names stay in the valued search
+
+
+def test_actors_are_always_listed_and_come_first():
+    """2.4.1 (Tim, 22 Dec: "under casting director you only have directors listed where did actgors go"): the Director card stood above every
+    part, and a script with no principal part showed no actor at all."""
+    from studio import casting
+    none = casting.suggest({"scenes": [], "characters": []}, None, genre="Drama", budget_usd=5_000_000)
+    got = none["cast"]["shortlist"]
+    assert not none["roles"] and len([a for a in got if a["gender"] == "Female"]) == 8 and len([a for a in got if a["gender"] == "Male"]) == 8
+    assert all(a["tier_fit"] != "over" for a in got) and none["cast"]["considered"] == none["actors"]
+    panel = JS[JS.index("async function castingPanel"):JS.index("const PANELS = {")]
+    assert panel.index("[`Actors (${") < panel.index("[`Directors (${") and "b.append(actorsCard(), ...data.roles.map(roleCard))" in panel

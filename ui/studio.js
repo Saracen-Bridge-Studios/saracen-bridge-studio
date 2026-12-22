@@ -2264,7 +2264,7 @@ async function valuationPanel(box) {
 /* ---------------- Casting Director (1.1.6) ----------------
    Tim, 27 Oct: casting suggestions for a broken-down script. Roles from the breakdown, each read by the AI (gender,
    playing age, a breakdown line) and shortlisted from the Saracen Bridge Actor Value Database only. */
-let CASTING_RUN = null;
+let CASTING_RUN = null, CASTING_TAB = 0;
 async function castingPanel(box) {
   const wait = el("div", { class: "clapper" }); box.append(wait);
   const { runs } = await api.get("/api/runs?limit=200");
@@ -2308,7 +2308,32 @@ async function castingPanel(box) {
     n.addEventListener("change", () => save({ edits: { [r.name]: { size: n.value } } })); return n; };
   const ageText = r => (r.age_low || r.age_high) && r.age_low !== null && r.age_low !== undefined ? (r.age_low === r.age_high ? `${r.age_low}` : `${r.age_low}–${r.age_high}`) : "age not known";
   const addBtn = (a, r) => pkgFind("actors", a.actor) ? el("span", { class: "pill PASS" }, icon("check"), "In the package")
-    : el("button", { type: "button", class: "btn sm", onclick: () => { pkgAttach("actors", a.actor, "Wish list", { role: r.name }); toast("ok", `${a.actor} added as Wish list`, `For ${r.name}. Value the package in Sales Estimates when it's ready.`); render(); } }, icon("plus"), "Add to package");
+    : el("button", { type: "button", class: "btn sm", onclick: () => { pkgAttach("actors", a.actor, "Wish list", { role: r ? r.name : "" }); toast("ok", `${a.actor} added as Wish list`, `${r ? `For ${r.name}. ` : ""}Value the package in Sales Estimates when it's ready.`); render(); } }, icon("plus"), "Add to package");
+  const tierFit = { within: ["PASS", "within budget"], stretch: ["PRELIMINARY", "a stretch"], over: ["FAIL", "over budget"] };
+  const castRow = (a, r, extra) => el("tr", {}, el("td", {}, el("b", {}, a.actor), el("div", { class: "small muted" }, a.sales_role || "")),
+    el("td", {}, a.tier || "—", a.tier_fit ? el("div", {}, el("span", { class: "pill " + tierFit[a.tier_fit][0] }, tierFit[a.tier_fit][1])) : null),
+    el("td", { class: "num", title: a.value_basis }, fmt(a.value, 1)), el("td", { class: "small" }, `${usd(a.fee_low)}–${usd(a.fee_high)}`),
+    el("td", { class: "small" }, `from ${usd(a.min_budget)}`, el("div", { class: "muted" }, `optimal ${usd(a.optimal_floor)}+`)),
+    el("td", { class: "small" }, a.genres || "—", a.genre_match ? el("div", {}, el("span", { class: "pill PASS" }, "genre match")) : null),
+    el("td", { class: "small muted" }, a.why.join("; "), el("div", {}, `Confidence ${a.confidence}, reviewed ${a.reviewed || "—"}`), extra || null), el("td", {}, addBtn(a, r)));
+  const CAST_COLS = ["Actor", "Tier", "#Value", "Fee range", "Budget", "Genres", "Why", ""];
+  /* 2.4.1 (Tim, 22 Dec: "you only have directors listed where did actgors go"): actors for the film as a whole, there whatever the script's parts */
+  const actorsCard = () => {
+    const D = data.cast || { shortlist: [], considered: 0, fit: 0, over_budget: 0 }, list = el("div", { class: "card flush", style: "margin-top:14px" }), sOut = el("div", {}); let seq = 0, timer = null;
+    const who = el("select", { "aria-label": "Show", style: "width:auto" }, [["", "Women and men"], ["Female", "Women"], ["Male", "Men"]].map(([v, l]) => el("option", { value: v }, l)));
+    const fill = () => put(list, table(CAST_COLS, D.shortlist.filter(a => !who.value || a.gender === who.value).sort((a, b) => (b.genre_match ? 1 : 0) - (a.genre_match ? 1 : 0) || b.value - a.value).map(a => castRow(a, null, null)))); who.addEventListener("change", fill); fill();
+    const sIn = el("input", { type: "search", placeholder: "Search actors by name, e.g. Chris", "aria-label": "Search the actor database", autocomplete: "off", spellcheck: "false", style: "flex:1 1 260px" });
+    const doSearch = async () => {
+      const q = sIn.value.trim(), my = ++seq; if (q.length < 2) return put(sOut, q ? el("p", { class: "muted small", style: "margin:8px 0 0" }, "Type at least two letters.") : null);
+      put(sOut, el("div", { class: "clapper sm", style: "margin-top:10px" })); let res; try { res = await api.get(`/api/casting/${pick.value}/search?q=${encodeURIComponent(q)}`); } catch (e) { return my === seq && put(sOut, errBox(e)); }
+      if (my === seq) put(sOut, res.actors.length ? el("div", { class: "card flush", style: "margin-top:10px" }, table(CAST_COLS, res.actors.map(a => castRow(a, null, null)))) : el("p", { class: "note PRELIMINARY", style: "margin-top:10px" }, `No valued actor matching “${q}” in the Saracen Bridge database.`), unvaluedTable(res.unvalued, "actor"));
+    };
+    sIn.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(doSearch, 250); }); sIn.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(timer); doSearch(); } });
+    return el("div", { class: "card" }, el("div", { class: "row", style: "justify-content:space-between;align-items:center;gap:10px" }, el("h2", { style: "margin:0" }, "Actors for this film"), el("div", { class: "row", style: "gap:12px;align-items:center" }, el("span", { class: "small muted" }, `${fmt(D.considered)} actors in the database · ${data.budget_usd ? `${fmt(D.fit)} fit this budget` : "add the budget to narrow them"}`), who)),
+      el("div", { class: "row", style: "margin-top:14px;gap:10px;align-items:center" }, sIn, el("button", { type: "button", class: "btn sm", onclick: () => { clearTimeout(timer); doSearch(); } }, icon("search"), "Search")), sOut,
+      D.shortlist.length ? list : el("p", { class: "note PRELIMINARY", style: "margin-top:14px" }, `${plural(D.over_budget, "actor")} in the database need a bigger budget.`),
+      el("p", { class: "small muted", style: "margin:10px 0 0" }, "The best eight women and eight men for the budget and genre, by composite cast value. Suggestions for each part are below."));
+  };
   const roleCard = r => {
     const rd = r.read || {};
     const fromScript = [rd.gender_from ? (rd.gender_from === "name" ? "gender from the part's name" : rd.gender_from === "pronoun" ? "gender from the script's he or she" : rd.gender_from === "words" ? "gender from the script's wording" : `gender: ${rd.gender_from}`) : null,
@@ -2324,13 +2349,7 @@ async function castingPanel(box) {
       el("label", { class: "f", style: "flex:1 1 260px" }, "Description", desc), el("label", { class: "f", style: "flex:0 1 150px" }, "Size of part", sizeSel(r)),
       el("button", { type: "button", class: "btn sm primary", onclick: () => save({ edits: { [r.name]: { gender: g.value, age_low: lo.value, age_high: hi.value, description: desc.value } } }) }, "Save"),
       rd.edited ? el("button", { type: "button", class: "btn sm quiet", onclick: () => save({ edits: { [r.name]: { reset: true } } }) }, "Undo my changes") : null);
-    const tierFit = { within: ["PASS", "within budget"], stretch: ["PRELIMINARY", "a stretch"], over: ["FAIL", "over budget"] };
-    const actorRow = (a, extra) => el("tr", {}, el("td", {}, el("b", {}, a.actor), el("div", { class: "small muted" }, a.sales_role || "")),
-      el("td", {}, a.tier || "—", a.tier_fit ? el("div", {}, el("span", { class: "pill " + tierFit[a.tier_fit][0] }, tierFit[a.tier_fit][1])) : null),
-      el("td", { class: "num", title: a.value_basis }, fmt(a.value, 1)), el("td", { class: "small" }, `${usd(a.fee_low)}–${usd(a.fee_high)}`),
-      el("td", { class: "small" }, `from ${usd(a.min_budget)}`, el("div", { class: "muted" }, `optimal ${usd(a.optimal_floor)}+`)),
-      el("td", { class: "small" }, a.genres || "—", a.genre_match ? el("div", {}, el("span", { class: "pill PASS" }, "genre match")) : null),
-      el("td", { class: "small muted" }, a.why.join("; "), el("div", {}, `Confidence ${a.confidence}, reviewed ${a.reviewed || "—"}`), extra || null), el("td", {}, addBtn(a, r)));
+    const actorRow = (a, extra) => castRow(a, r, extra);
     const rows = r.shortlist.map(a => actorRow(a));
     /* search the database by name for this part: anyone in it, whatever the shortlist's filters, with how they fit */
     const sIn = el("input", { type: "search", placeholder: "Search the database by name, e.g. Chris", "aria-label": `Search the actor database for ${r.name}`, autocomplete: "off", spellcheck: "false", style: "flex:1 1 260px" });
@@ -2426,6 +2445,14 @@ async function castingPanel(box) {
       catch (e) { toast("bad", "Couldn't start", el("span", {}, e.message, " ", el("a", { href: "#/settings" }, "Settings"))); }
       btn.disabled = false;
     };
+    const casts = el("div", { style: "margin-top:20px" });
+    tabs(casts, [[`Actors (${fmt(data.actors)})`, b => { CASTING_TAB = 0; b.append(actorsCard(), ...data.roles.map(roleCard));
+      if (!data.roles.length) b.append(el("p", { class: "note PRELIMINARY", style: "margin-top:16px" }, "No part in this script is big enough to count as a lead or supporting role. Open Featured parts and change a part's size to get suggestions for it."));
+      if (data.featured.length) b.append(el("details", { class: "lb-more", style: "margin-top:16px", open: !data.roles.length }, el("summary", {}, `Featured parts (${data.featured.length})`, el("span", { class: "muted small" }, " make one supporting or lead to shortlist it")),
+        el("div", { class: "card flush", style: "margin-top:12px" }, table(["Role", "Gender", "Age", "#Scenes", "#Speeches", "#Days", "Size"], data.featured.map(f => el("tr", {},
+          el("td", {}, el("b", {}, f.name)), el("td", { class: "small" }, f.gender && f.gender !== "Any" ? f.gender : "—"), el("td", { class: "small" }, f.age_low != null ? ageText(f) : "—"),
+          el("td", { class: "num" }, f.scenes), el("td", { class: "num" }, f.dialogue), el("td", { class: "num" }, f.days), el("td", {}, sizeSel(f)))))))); }],
+      [`Directors (${fmt((data.directors || {}).considered || 0)})`, b => { CASTING_TAB = 1; b.append(directorCard()); }]], CASTING_TAB);
     put(out,
       el("div", { class: "notice", style: "align-items:flex-start" }, el("div", { class: "ic" }, icon("sparkle")),
         el("div", { class: "grow" }, el("div", {}, data.read ? `Roles read by ${data.read.engine}, ${data.read.mode} reasoning (${data.read.date || ""})` : "The AI hasn't read the roles yet. Gender and age so far come from the script's own wording: an age printed where a character comes in, and the gender its name or description gives."),
@@ -2436,12 +2463,7 @@ async function castingPanel(box) {
       data.prefill_from ? el("p", { class: "muted small", style: "margin:8px 0 0" }, `Genre and budget from the Sales Estimates valuation “${data.prefill_from}”.`) : null,
       data.budget_usd ? el("p", { class: "muted small", style: "margin:8px 0 0" }, data.top_tier ? `This budget carries tier ${data.top_tier} at the top. On “Best fit for the budget”, leads are paired from tier ${data.top_tier} down and supporting parts from one tier below.` : "No tier in the database fits this budget.")
         : el("p", { class: "muted small", style: "margin:8px 0 0" }, "Add the budget to pair by tier: without it every tier is open, and the biggest names come first."),
-      directorCard(),
-      data.roles.map(roleCard),
-      data.featured.length ? el("details", { class: "lb-more", style: "margin-top:16px" }, el("summary", {}, `Featured parts (${data.featured.length})`, el("span", { class: "muted small" }, " make one supporting or lead to shortlist it")),
-        el("div", { class: "card flush", style: "margin-top:12px" }, table(["Role", "Gender", "Age", "#Scenes", "#Speeches", "#Days", "Size"], data.featured.map(f => el("tr", {},
-          el("td", {}, el("b", {}, f.name)), el("td", { class: "small" }, f.gender && f.gender !== "Any" ? f.gender : "—"), el("td", { class: "small" }, f.age_low != null ? ageText(f) : "—"),
-          el("td", { class: "num" }, f.scenes), el("td", { class: "num" }, f.dialogue), el("td", { class: "num" }, f.days), el("td", {}, sizeSel(f))))))) : null,
+      casts,
       el("p", { class: "muted small", style: "margin-top:18px" }, "Suggestions come only from the Saracen Bridge Actor Value Database, matched on gender and playing-age band, then paired by tier level (from the budget, or the level you choose), with the film's genre first. Search by name under any part to put your own choice forward. Fees, values and budget floors are the database's indicative figures; availability and interest are not known. Nobody is attached: a suggestion goes to the package as Wish list, which counts for nothing in the estimate until the deal moves. Size of part is read from the script (lead: one of the two largest parts in a quarter or more of the scenes; supporting: 8% or more, or 15 speeches)."));
   };
   box.append(el("div", { class: "row", style: "align-items:flex-end" },

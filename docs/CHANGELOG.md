@@ -4,6 +4,11 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 2.4.1 (22 Dec 2026), actors first in Casting Director
+Tim, 22 Dec: "under casting director you only have directors listed where did actgors go or is my version old".
+- Fixed: the Director card stood above every part, so the actors were far down the page, and a script with no lead or supporting part showed no actors at all. Casting Director now has two tabs, Actors (first) and Directors.
+- New: "Actors for this film": the best eight women and eight men for the budget and genre, and a search of the whole actor database, whatever the script's parts. Suggestions for each part follow underneath, as before. (S-177)
+
 ## 2.4.0 (22 Dec 2026), the way in
 Tim, 22 Dec: "I want the log in page to make you feel like your logging into a virtual studio. Surprise me with creativity ... The log in page is your entrance it should feel like an experience. Think Disney land".
 - New: signing in is arriving at the studio lot at night, in 3D. The lights come on from the far bridge towards you, the gate stands under the bridge's own arch, and the real bridge is framed in the gate at the end of the boulevard.

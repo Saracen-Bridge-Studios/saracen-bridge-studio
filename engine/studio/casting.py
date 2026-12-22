@@ -492,6 +492,17 @@ def shortlist(cast: list[dict], *, genre: str | None = None, budget_usd: float |
     return out
 
 
+def actors(*, genre: str | None = None, budget_usd: float | None = None, n: int = 8) -> dict:
+    """The film's best-fitting actors whatever its parts (2.4.1), women and men, the way directors() does it: a script whose
+    parts are all small used to show directors and not one actor."""
+    want, all_ = GENRE_WORDS.get(genre or "", set()), []
+    for a in refdata.rows(f"SELECT {_COLS} FROM talent_actors"):
+        all_.append(dict(_entry(a, True, budget_usd, want), gender=a["gender"], playing_age=a["approx_playing_age"]))
+    fit = sorted((e for e in all_ if e["tier_fit"] != "over"), key=lambda e: (not e["genre_match"], -(e["value"] or 0), e["actor"]))
+    return {"shortlist": [e for g in ("Female", "Male") for e in [x for x in fit if x["gender"] == g][:n]],
+            "considered": len(all_), "fit": len(fit), "over_budget": len(all_) - len(fit)}
+
+
 def search(q: str, role: dict | None = None, *, genre: str | None = None, budget_usd: float | None = None, limit: int = 12) -> list[dict]:
     """Manual search of the actor database by name (1.3.1): anyone in it, whatever the shortlist's filters, each shown
     with how they fit this role (gender, playing age, budget), so the user can put their own choice forward."""
@@ -546,7 +557,7 @@ def suggest(breakdown: dict, reading: dict | None, *, genre=None, budget_usd=Non
             "tier_support": tier_support if tier_support in TIER_CHOICES else "auto",
             "top_tier": top_tier(rows, budget_usd), "tier_groups": {k: list(v) for k, v in TIER_GROUPS.items()},
             "actors": refdata.rows("SELECT COUNT(*) AS n FROM talent_actors")[0]["n"],
-            "directors": directors(genre=genre, budget_usd=budget_usd)}
+            "cast": actors(genre=genre, budget_usd=budget_usd), "directors": directors(genre=genre, budget_usd=budget_usd)}
 
 
 # ------------------------------------------------------------------------------------------------ directors (1.4.0)
