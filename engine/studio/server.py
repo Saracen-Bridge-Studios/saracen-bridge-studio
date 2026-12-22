@@ -23,7 +23,7 @@ from starlette.concurrency import run_in_threadpool
 from . import web
 from . import agents, agreement, assist, bfi, bfiread, brandspot, budget, bugs, casting, coverage, estimates, schedreason, sales, fetch, finance, greenlight, incentive, jobs, keys, knowledge, llm, lookbook, lookups, ocr, producerfee, refdata, script, store, termsheet
 
-VERSION = "1.6.0"
+VERSION = "2.0.0"
 UI_DIR = refdata.app_root() / "ui"
 CATALOG = json.loads((refdata.app_root() / "tools" / "catalog.json").read_text(encoding="utf-8"))
 GENRES = json.loads((refdata.app_root() / "tools" / "genres.json").read_text(encoding="utf-8"))   # Tim's list (1.1.2)
@@ -135,7 +135,7 @@ def _download_name(name: str) -> dict:
 def _page(name: str) -> Response:
     html = (UI_DIR / name).read_text(encoding="utf-8")
     v = _asset_stamp()
-    for f in ("/ui/studio.js", "/ui/studio.css"):
+    for f in ("/ui/studio.js", "/ui/studio.css", "/ui/book.js", "/ui/scene3d.js"):
         html = html.replace(f'"{f}"', f'"{f}?v={v}"')
     return Response(html, media_type="text/html; charset=utf-8", headers={**NO_CACHE, "Cache-Control": "no-store"})
 

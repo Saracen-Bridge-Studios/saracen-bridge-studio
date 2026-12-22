@@ -94,7 +94,18 @@ function icon(name, cls) {
 const toolIcon = t => icon(ICONS[t.id] ? t.id : "file");
 
 /* ---------------- the crest in 3D: traced vectors (ui/brand/marks.js), metal in SVG, depth in CSS ---------------- */
-const CALM = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const motionPref = () => { try { return localStorage.getItem("sb-motion") || "full"; } catch (e) { return "full"; } };
+const calmNow = () => matchMedia("(prefers-reduced-motion: reduce)").matches || motionPref() === "still";
+const CALM = calmNow(); document.body.classList.toggle("calm", CALM);
+/* 2.0.0: the 3D bridge. Loaded only when a page shows it, one scene for the whole visit; if this machine can't draw it, the drawn
+   bridge stays */
+let GL = null;
+async function bridgeIn(host, shot) {
+  if (calmNow() || GL === false) return null;
+  try { if (!GL) { const m = await import(`/ui/scene3d.js?v=${VERSION}`); GL = GL || m.createScene({ shot }); } } catch (e) { GL = false; return null; }
+  if (!host.isConnected) return null;
+  host.classList.add("has-gl"); GL.mount(host, shot); return GL;
+}
 let LOGO_N = 0;
 function goldLayer(kind, id, opt) {
   const M = window.SB_MARKS, T = kind === "crest" ? M.crestT : M.wordT, d = kind === "crest" ? M.crest : M.word;
@@ -885,7 +896,14 @@ async function workPage() {
   await draw();
 }
 
+/* 2.0.0: a click to another page turns the one you're on. The new page gets a third of a second to be ready; a slow one arrives as
+   it always did. No turn when you're typing, on small windows, or with Motion set to still. */
+async function turnTo() {
+  if (!document.startViewTransition || calmNow() || innerWidth <= 820 || document.querySelector(".scrim")) return route();
+  try { await document.startViewTransition(() => Promise.race([route(), new Promise(r => setTimeout(r, 340))])).finished; } catch (e) { /* a newer page took over */ }
+}
 async function route() {
+  if (GL) GL.unmount();
   const h = location.hash || "#/";
   buildNav(h.startsWith("#/run/") || h.startsWith("#/library") || h.startsWith("#/work") || h.startsWith("#/removed") ? "#/library" : h.startsWith("#/room") ? "#/room" : h);
   engineChip();
@@ -927,8 +945,7 @@ async function home() {
   const hello = (hour < 5 || hour >= 18 ? "Good evening" : hour < 12 ? "Good morning" : "Good afternoon") + (first ? `, ${first}` : "");
   /* 1.5.0 (Tim, 21 Dec: "modernize and make it look a little clasier"): the bridge, one question, one gold action; then the tools
      set like a film's credits, by department, instead of a wall of matching cards */
-  put(app(),
-    el("section", { class: "hero" },
+  const hero = el("section", { class: "hero" },
       el("div", { class: "span-art", "aria-hidden": "true" }),
       el("h1", {}, hello),
       el("p", { class: "lede" }, WEB.web ? "What are you working on?"
@@ -938,15 +955,18 @@ async function home() {
         el("a", { class: "btn primary", href: "#/tool/coverage" }, icon("upload"), "Read a script")),
       el("div", { class: "hero-foot" },
         el("a", { href: "#/library" }, total ? `${plural(total, "item")} in your Library` : "Your Library is empty"),
-        el("a", { href: "#/settings" }, el("span", { class: "dot " + (aiOn ? "ok" : "warn") }), aiOn ? `AI writing is on${engine || !cloudOn ? "" : `, through ${AI.cloud.name}`}` : "AI writing is off. Set it up"))),
+        el("a", { href: "#/settings" }, el("span", { class: "dot " + (aiOn ? "ok" : "warn") }), aiOn ? `AI writing is on${engine || !cloudOn ? "" : `, through ${AI.cloud.name}`}` : "AI writing is off. Set it up")));
+  put(app(), hero,
     workStrip(),
     recent.length ? [el("div", { class: "section-title" }, "Continue"),
       el("div", { class: "continue" }, recent.slice(0, 4).map(recentCard))] : null,
-    el("div", { class: "section-title" }, "The Suite"),
+    screenplay(recent),
+    el("div", { class: "section-title suite-title" }, "The Suite"),       /* the plain list: small windows, and Motion set to still */
     el("div", { class: "credits" }, CAT.groups.map(g => {
       const tools = CAT.tools.filter(t => t.menu !== false && t.group === g);
       return tools.length ? el("section", { class: "dept" }, el("h2", {}, g), el("div", { class: "dept-tools" }, tools.map(credit))) : null;
     })));
+  bridgeIn(hero, "home").then(g => { if (!g) return; const m = document.querySelector(".main"), on = () => { if (!hero.isConnected) { m.removeEventListener("scroll", on); return; } g.scroll(m.scrollTop / 620); }; m.addEventListener("scroll", on, { passive: true }); });
 }
 function credit(t) {
   return el("a", { class: "credit", href: `#/tool/${t.id}` }, el("span", { class: "ic" }, toolIcon(t)),
@@ -3704,9 +3724,13 @@ function displayCard() {
     put(now, pref === "auto" ? `Showing at ${Math.round(z * 100)}% for this window.` : `Pinned at ${Math.round(z * 100)}%.`);
   };
   draw();
+  const forced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const motion = el("div", { style: "margin-top:18px" }, el("b", {}, "Motion"), el("p", { class: "muted small", style: "margin:4px 0 10px" }, forced ? "This computer is set to reduce motion, so the Studio stays still." : "The 3D bridge, the turning script and page turns. Still shows the same pages without them."),
+    el("div", { class: "tabs sizes", role: "group", "aria-label": "Motion", style: "margin:0" }, [["full", "Full"], ["still", "Still"]].map(([v, l]) => el("button", { type: "button", disabled: forced, "aria-pressed": String((forced ? "still" : motionPref()) === v), onclick: () => {
+      try { localStorage.setItem("sb-motion", v); } catch (e) { return toast("bad", "Couldn't keep that", "This browser isn't saving settings."); } location.reload(); } }, l))));
   return el("div", { class: "card side-card", style: "margin-top:20px" }, el("h2", {}, icon("eye"), "Display"),
     el("p", { class: "muted small", style: "margin-top:-4px" }, "Text and layout scale together, as one, so letters keep their shape on any screen. Auto sizes the Studio to the window."),
-    bar, now,
+    bar, now, motion,
     /Mac/.test(navigator.userAgent) ? null   /* the Mac picks the screen's own resolution; the note is about Windows */
       : el("p", { class: "muted small", style: "margin:14px 0 0" }, "If letters look wide or squashed in every program, not just here, Windows is stretching a resolution the monitor wasn't made for. In Windows, open Settings › System › Display and pick the resolution marked (Recommended)."));
 }
@@ -3728,7 +3752,7 @@ function displayCard() {
     VERSION = (await api.get("/api/health").catch(() => ({}))).version || "";
     AI = await api.get("/api/ai/status").catch(() => AI);
     MODE = (await api.get("/api/settings").catch(() => ({ ai_engine: {} }))).ai_engine.default_mode || "quick";
-    window.addEventListener("hashchange", route);
+    window.addEventListener("hashchange", turnTo);
     const beat = () => fetch("/api/heartbeat", { method: "POST" }).catch(() => {});
     beat(); setInterval(beat, 30000);
     setInterval(pollJobs, 8000); pollJobs();

@@ -145,6 +145,10 @@ Round 1 also advised against pure black. Tim chose crisp black on 5 Nov. Elevati
 - **Failure findings used:** thin serifs fail on black, so titles stay at regular weight and 27 px or more ([Design Shack](https://designshack.net/articles/typography/dark-mode-typography)); flat design hides what is clickable, so secondary buttons keep an edge ([NN/g](https://www.nngroup.com/videos/flat-design/)); a search bar can't replace a visible menu ([UI/UX Atlas](https://uiux-atlas.pages.dev/lessons/interaction-design/command-and-control-patterns)); don't move things and restyle them at once ([Ambitious Designer](https://ambitiousdesigner.substack.com/p/navigating-new-ui-how-to-ease-users)), so the menu is untouched.
 - **Not adopted:** liquid glass (legibility), chat instead of menus, scroll effects.
 
+**Round 5 (21 Dec), 3D (2.0.0).** Tim: "make this look like its from the future".
+- One live hero object with a camera that moves through real depth ([Utsubo, best three.js sites 2026](https://www.utsubo.com/blog/best-threejs-websites-2026)); page curl as a bending chain, not a flat flip.
+- Failures avoided: scroll-hijacking ([NN/g](https://www.nngroup.com/articles/scrolljacking-101/)); motion with no way out ([A List Apart](https://alistapart.com/article/designing-safer-web-animation-for-motion-sensitivity)); full pixel density on weak machines ([MDN](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices)).
+
 **Window, cloud AI and Jon research (13 Oct):** as recorded in the 1.0.1 version of this document:
 - the Tauri 2 comparison;
 - the Claude, Gemini and OpenAI streaming and model docs;

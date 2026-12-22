@@ -4,6 +4,15 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 2.0.0 (21 Dec 2026), the bridge in 3D, and a script that turns its pages
+Tim, 21 Dec: "can we bring 3d, or book like animation to this site, it still has an older look to it isnt there ways to make this look like its from the future".
+- New: a real 3D bridge on the sign-in page and Home: gold arches, moving water that reflects them, and script pages drifting across. It follows the pointer, and scrolling Home moves you along it. Signing in flies you over the deck and into the Studio.
+- New: the Suite is a screenplay lying open on Home, a spread per department, set the way scripts are. Pages bend as they turn: use the arrows, the coloured tabs (a script's revision colours), the arrow keys, or drag a page across. Every tool is a real link, and what you last worked on is on the left page.
+- New: going from one page to another turns the page you're leaving.
+- Settings › Display › Motion: Full or Still. A computer set to reduce motion gets Still by itself. A computer that can't draw the bridge smoothly gets less detail, then a still picture, and one that can't draw it at all keeps the drawn bridge. Small windows and phones keep the plain list of tools.
+- Nothing loads from outside: three.js (MIT) and Courier Prime (OFL) are bundled. The scene is about 150 KB to download, only on the two pages that show it. (S-168)
+- Checked in a browser with software graphics. Speed on a real graphics card is not measured yet.
+
 ## 1.6.0 (21 Dec 2026), a better Jonny
 Tim, 21 Dec: "what anout johnny can he be improved?  rule 1".
 - Fixed: on the web version Jonny told people everything runs on their own computer, with no server or sign-in behind it, and to send a log file that web users don't have. He now knows which version he's in, and so does the "Something went wrong" message.

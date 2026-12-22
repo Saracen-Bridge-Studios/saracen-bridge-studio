@@ -1,0 +1,166 @@
+/* The bridge in real 3D (2.0.0). Tim, 21 Dec 2026: "can we bring 3d, or book like animation to this site ... make this look like its
+   from the future". Built into ui/scene3d.js by scripts/build_scene.sh (three.js, MIT, tree-shaken, no internet at run time).
+   One scene, shown on sign-in and on Home. It is decoration: every word and button is ordinary page content on top of it, and
+   the drawn bridge (ui/brand/span.svg) stays underneath for machines that can't or shouldn't run it. */
+import {
+  ACESFilmicToneMapping, AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, Color, CylinderGeometry,
+  DoubleSide, FogExp2, Group, HalfFloatType, InstancedMesh, MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PerspectiveCamera, PlaneGeometry,
+  PMREMGenerator, Points, PointsMaterial, Scene, ShaderMaterial, SphereGeometry, SRGBColorSpace, TubeGeometry, Vector2, Vector3, WebGLRenderer, WebGLRenderTarget,
+} from "three";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { Reflector } from "three/examples/jsm/objects/Reflector.js";
+
+const HALF = 32, RISE = 15.5, WATER = -4.6, RIB = 3.4;
+const arch = x => RISE * (1 - (x / HALF) ** 2);
+/* where the camera stands for each page; `look` is what it faces. Pointer and scroll move it a little from here. */
+const SHOTS = {
+  gate: { pos: [-37, .6, 37], look: [-3, 7.4, 0], fov: 47, shift: 0 },
+  home: { pos: [-42, 2.6, 21], look: [-9, 6.4, 0], fov: 41, shift: .235 },
+  phone: { pos: [-34, 2.2, 47], look: [-1, 5.4, 0], fov: 50, shift: 0 },
+};
+
+const waterShader = {
+  name: "Water", uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, time: { value: 0 } },
+  vertexShader: `uniform mat4 textureMatrix; varying vec4 vUv; varying vec3 vW;
+    void main(){ vUv = textureMatrix * vec4(position,1.); vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
+  fragmentShader: `uniform sampler2D tDiffuse; uniform float time; varying vec4 vUv; varying vec3 vW;
+    float w(vec2 p){ p *= 1.5; return sin(p.x*.9+time*.7)*.5 + sin(p.y*1.7-time*.55+p.x*.3)*.35 + sin((p.x+p.y)*3.1+time*1.1)*.15; }
+    void main(){
+      float d = distance(cameraPosition, vW), k = clamp(1. - d/130., 0., 1.);
+      vec2 n = vec2(w(vW.xz) - w(vW.xz+vec2(.35,0.)), w(vW.xz) - w(vW.xz+vec2(0.,.35)));
+      vec4 u = vUv; float far = clamp(d/60., .18, 1.); u.x += n.x*.016*u.w*far; u.y += n.y*.05*u.w*far;
+      vec3 c = texture2DProj(tDiffuse, u).rgb * vec3(.95,.85,.5);
+      float graze = pow(1. - clamp(normalize(cameraPosition - vW).y, 0., 1.), 2.2);
+      vec3 deep = vec3(.004,.003,.008);
+      gl_FragColor = vec4(mix(deep, c, .26 + .5*graze), clamp(1.25 - d/105., 0., 1.));
+      #include <colorspace_fragment>
+    }`,
+};
+
+function paperTexture() {
+  const c = document.createElement("canvas"); c.width = 256; c.height = 332; const g = c.getContext("2d");
+  g.fillStyle = "#f3ead8"; g.fillRect(0, 0, 256, 332); g.fillStyle = "#3a3026";
+  let y = 34; const rows = [[24, 120], 0, [24, 200], [24, 176], 0, [98, 60], [64, 128], [64, 110], 0, [98, 44], [64, 120], 0, [24, 204], [24, 190], [24, 90], 0, [24, 130], 0, [24, 196], [24, 150], 0, [98, 56], [64, 126], [64, 92]];
+  for (const r of rows) { if (r) g.fillRect(r[0], y, r[1], 3.4); y += 11.6; }
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
+}
+
+export function createScene({ shot = "home", calm = false } = {}) {
+  const canvas = document.createElement("canvas"); canvas.className = "gl"; canvas.setAttribute("aria-hidden", "true");
+  const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: !window.__sbForceGL });
+  renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; renderer.setClearColor(0x050505, 1);
+  const scene = new Scene(); scene.fog = new FogExp2(0x040306, .0115);
+  const camera = new PerspectiveCamera(44, 1, .1, 420);
+
+  /* light the gold with a small painted room: purple below and behind, warm above, so the metal has something to reflect */
+  const env = new Scene();
+  const panel = (color, k, w, h, p) => { const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(color).multiplyScalar(k), side: DoubleSide })); m.position.set(...p); m.lookAt(0, 0, 0); env.add(m); };
+  env.add(new Mesh(new SphereGeometry(40, 16, 12), new MeshBasicMaterial({ color: 0x07060a, side: BackSide })));
+  panel("#ffe2a0", 9, 26, 5, [0, 22, 6]); panel("#ffd27a", 5, 6, 22, [-24, 4, 12]); panel("#7a3fe0", 7, 40, 9, [6, -7, -22]); panel("#8a55ff", 3, 8, 14, [26, 2, -6]);
+  const pm = new PMREMGenerator(renderer); scene.environment = pm.fromScene(env, .02).texture; pm.dispose();
+
+  const gold = new MeshStandardMaterial({ color: 0xe0a83e, metalness: 1, roughness: .27, envMapIntensity: 1.25 });
+  const dark = new MeshStandardMaterial({ color: 0x1a1410, metalness: .85, roughness: .5, envMapIntensity: .8 });
+  const lit = new MeshBasicMaterial({ color: new Color(1.9, 1.25, .5) });
+  const bridge = new Group(); scene.add(bridge);
+
+  const pts = z => Array.from({ length: 49 }, (_, i) => { const x = -HALF + (2 * HALF * i) / 48; return new Vector3(x, arch(x), z); });
+  const ribs = [-RIB, RIB].map(z => new CatmullRomCurve3(pts(z)));
+  for (const c of ribs) {
+    bridge.add(new Mesh(new TubeGeometry(c, 160, .3, 12), gold));
+    const edge = new Mesh(new TubeGeometry(new CatmullRomCurve3(c.points.map(p => p.clone().setY(p.y + .36))), 160, .035, 6), lit); bridge.add(edge);
+  }
+  const o = new Object3D(), many = (geo, mat, list) => { const m = new InstancedMesh(geo, mat, list.length); list.forEach((f, i) => { o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); f(o); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); bridge.add(m); return m; };
+  const hangers = [], braces = [], lamps = [], piers = [];
+  for (let i = 1; i < 32; i++) { const x = -HALF + i * 2; for (const z of [-RIB, RIB]) hangers.push(q => { const h = arch(x); q.position.set(x, h / 2, z); q.scale.set(1, h, 1); });
+    if (i % 2 === 0 && arch(x) > 4.6) braces.push(q => { q.position.set(x, arch(x), 0); q.rotation.x = Math.PI / 2; q.scale.set(1, RIB * 2, 1); }); }
+  for (let x = -148; x <= 148; x += 4) for (const z of [-RIB - .5, RIB + .5]) lamps.push(q => q.position.set(x, .62, z));
+  for (const x of [-140, -112, -84, -56, -HALF, HALF, 56, 84, 112, 140]) piers.push(q => { q.position.set(x, (WATER - 2) / 2 - .5, 0); q.scale.set(Math.abs(x) === HALF ? 2.6 : 1.5, Math.abs(WATER) + 2, RIB * 2 + 1.6); });
+  many(new CylinderGeometry(.045, .045, 1, 6), gold, hangers); many(new CylinderGeometry(.13, .13, 1, 8), gold, braces);
+  many(new BoxGeometry(1, 1, 1), dark, piers); many(new SphereGeometry(.085, 8, 6), new MeshBasicMaterial({ color: new Color(3.2, 2.2, 1.0) }), lamps);
+  const deck = new Mesh(new BoxGeometry(320, .5, RIB * 2 + 1.8), dark); deck.position.y = -.1; bridge.add(deck);
+  for (const z of [-RIB - .9, RIB + .9]) { const e = new Mesh(new BoxGeometry(320, .07, .07), lit); e.position.set(0, .18, z); bridge.add(e); }
+
+  /* the idea: a script crosses the bridge. Pages drift over the deck from one bank to the other, and light runs up the arches */
+  const paper = paperTexture();
+  const N = calm ? 9 : 16, sheet = new PlaneGeometry(1.7, 2.2, 8, 1);
+  { const p = sheet.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin((p.getX(i) / 1.7 + .5) * Math.PI) * .22); sheet.computeVertexNormals(); }
+  const pages = new InstancedMesh(sheet, new MeshStandardMaterial({ map: paper, emissiveMap: paper, side: DoubleSide, roughness: .85, metalness: 0, emissive: 0xfff0d2, emissiveIntensity: .5, envMapIntensity: .7 }), N);
+  pages.frustumCulled = false; scene.add(pages);
+  const seeds = Array.from({ length: N }, (_, i) => ({ o: i / N, z: ((i * 7919) % 100) / 100 * 4.4 - 2.2, h: 2 + ((i * 6151) % 100) / 100 * 5.2, r: ((i * 3571) % 100) / 100 * 6.28, s: .75 + ((i * 2203) % 100) / 100 * .5 }));
+  const sparks = new InstancedMesh(new SphereGeometry(.16, 8, 6), new MeshBasicMaterial({ color: new Color(5, 3.6, 1.6) }), 10); sparks.frustumCulled = false; scene.add(sparks);
+
+  /* dust in the light, and a purple dawn behind the far bank */
+  const D = 260, dp = new Float32Array(D * 3); let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < D; i++) { dp[i * 3] = rnd() * 110 - 55; dp[i * 3 + 1] = rnd() * 26 - 3; dp[i * 3 + 2] = rnd() * 60 - 26; }
+  const dg = new BufferGeometry(); dg.setAttribute("position", new BufferAttribute(dp, 3));
+  const dust = new Points(dg, new PointsMaterial({ color: 0xffd9a0, size: .06, transparent: true, opacity: .38, blending: AdditiveBlending, depthWrite: false })); scene.add(dust);
+  const sky = new Mesh(new SphereGeometry(300, 32, 20), new ShaderMaterial({ side: BackSide, depthWrite: false, fog: false,
+    vertexShader: "varying vec3 d; void main(){ d = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.); }",
+    fragmentShader: `varying vec3 d; void main(){ float h = d.y, a = pow(max(0., dot(normalize(vec3(d.x,0.,d.z)), normalize(vec3(.55,0.,-1.)))), 3.);
+      vec3 c = vec3(.0016,.0014,.002); c += vec3(.055,.012,.17)*exp(-abs(h)*9.)*a*.62; c += vec3(.42,.17,.035)*exp(-abs(h)*46.)*a*.30; gl_FragColor = vec4(c,1.);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` })); scene.add(sky);
+
+  const water = new Reflector(new PlaneGeometry(420, 260), { textureWidth: 512, textureHeight: 512, clipBias: .003, shader: waterShader, multisample: 0 });
+  water.material.transparent = true; water.material.fog = false; water.rotation.x = -Math.PI / 2; water.position.y = WATER; scene.add(water);
+
+  const target = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 });
+  const composer = new EffectComposer(renderer, target); composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new Vector2(4, 4), .42, .55, .9); composer.addPass(bloom); composer.addPass(new OutputPass());
+
+  const pos = new Vector3(), look = new Vector3(), ptr = { x: 0, y: 0, tx: 0, ty: 0 };
+  let host = null, raf = 0, t0 = performance.now(), T = 0, last = 0, scroll = 0, tScroll = 0, fly = null, now = shot, seen = true, dead = false, ratio = 1.5, slow = 0, count = 0, enter = 0;
+
+  function place() {
+    const narrow = camera.aspect < .95, a = SHOTS[narrow ? "phone" : now] || SHOTS.home, k = 1 - Math.pow(1 - Math.min(1, enter), 3);
+    pos.set(...a.pos); look.set(...a.look);
+    pos.x += (1 - k) * -7 + ptr.x * 2.2 + Math.sin(T * .11) * .9 + scroll * 24; pos.y += (1 - k) * 4 + ptr.y * -1.1 + Math.sin(T * .17) * .22 + scroll * 7; pos.z += (1 - k) * 9 - scroll * 5;
+    look.x += ptr.x * .8 + scroll * 16; camera.fov = a.fov;
+    if (fly) {                                   /* sign-in worked: over the water, onto the deck, across */
+      const p = Math.min(1, (performance.now() - fly.at) / fly.ms), e = p < .5 ? 4 * p ** 3 : 1 - Math.pow(-2 * p + 2, 3) / 2;
+      const path = fly.path || (fly.path = new CatmullRomCurve3([fly.from.clone(), new Vector3(-33, 3.6, 7), new Vector3(-14, 3.1, 0), new Vector3(20, 3.6, 0)]));
+      path.getPoint(e, pos); look.lerpVectors(fly.look, new Vector3(60, 4.4, 0), Math.min(1, e * 1.8)); camera.fov = a.fov + 26 * e;
+      if (p >= 1 && fly.done) { const d = fly.done; fly.done = null; d(); }
+    }
+    pos.y = Math.max(WATER + 1.4, pos.y); camera.position.copy(pos); camera.lookAt(look); if (host && !fly && a.shift) camera.setViewOffset(1000, 1000, -a.shift * 1000, 0, 1000, 1000); else camera.clearViewOffset(); camera.updateProjectionMatrix();
+  }
+  function step(dt) {
+    T += dt; enter += dt / 2.4; ptr.x += (ptr.tx - ptr.x) * Math.min(1, dt * 2.4); ptr.y += (ptr.ty - ptr.y) * Math.min(1, dt * 2.4); scroll += (tScroll - scroll) * Math.min(1, dt * 5);
+    water.material.uniforms.time.value = T;
+    seeds.forEach((q, i) => { const u = (q.o + T * .012 * q.s) % 1, x = MathUtils.lerp(-62, 62, u), fade = Math.min(1, Math.min(u, 1 - u) * 9);
+      o.position.set(x, q.h + Math.sin(T * .5 * q.s + q.r) * .5, q.z); o.rotation.set(Math.sin(T * .31 + q.r) * .5, q.r + T * .22 * q.s, Math.cos(T * .27 + q.r) * .35); o.scale.setScalar(q.s * fade); o.updateMatrix(); pages.setMatrixAt(i, o.matrix); }); pages.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < 10; i++) { const u = (i / 5 + T * .055) % 1; ribs[i % 2].getPoint(u, o.position); o.position.y += .4; o.rotation.set(0, 0, 0); o.scale.setScalar(Math.sin(u * Math.PI) * .9 + .1); o.updateMatrix(); sparks.setMatrixAt(i, o.matrix); } sparks.instanceMatrix.needsUpdate = true;
+    dust.position.x = Math.sin(T * .05) * 2; dust.position.y = Math.sin(T * .08) * .6; place();
+  }
+  const draw = () => composer.render();
+  function size() {
+    if (!host) return; const w = Math.max(2, host.clientWidth), h = Math.max(2, host.clientHeight), r = Math.min(window.devicePixelRatio || 1, ratio);
+    renderer.setPixelRatio(r); renderer.setSize(w, h, false); composer.setPixelRatio(r); composer.setSize(w, h); bloom.setSize(w * r / 2, h * r / 2); camera.aspect = w / h; place(); if (!raf) draw();
+  }
+  function loop(n) {
+    raf = 0; if (dead || !host || !seen || document.hidden) return;
+    const gap = Math.max(0, n - last), dt = Math.min(.05, gap / 1000); last = n;   /* a frame's clock can start before ours */ step(dt); draw();
+    /* a machine that can't keep up gets fewer pixels, then no glow, then a still picture: never a stuttering page. It only steps down. */
+    if (gap < 500 && ++count > 20) { slow = slow * .95 + gap * .05; if (count > 80 && slow > 30 && !fly && !window.__sbForceGL) { count = 0; slow = 0; if (ratio > 1) { ratio = 1; size(); } else if (bloom.enabled) { bloom.enabled = false; ratio = .75; size(); } else { dead = true; return; } } }
+    raf = requestAnimationFrame(loop);
+  }
+  const wake = () => { if (!raf && !dead && host && seen && !document.hidden && !calm) { last = performance.now(); raf = requestAnimationFrame(loop); } };
+  const ro = new ResizeObserver(size), io = new IntersectionObserver(e => { seen = e[e.length - 1].isIntersecting; wake(); });
+  document.addEventListener("visibilitychange", wake);
+  addEventListener("pointermove", e => { if (e.pointerType === "touch") return; ptr.tx = e.clientX / innerWidth * 2 - 1; ptr.ty = e.clientY / innerHeight * 2 - 1; }, { passive: true });
+  canvas.addEventListener("webglcontextlost", e => { e.preventDefault(); dead = true; canvas.remove(); });   /* the drawn bridge is still underneath */
+
+  return {
+    canvas,
+    mount(el, name) { if (dead && !canvas.isConnected && renderer.getContext().isContextLost()) return; ro.disconnect(); io.disconnect(); host = el; now = name || now; tScroll = scroll = 0; seen = true; fly = null; enter = calm ? 1 : enter; el.prepend(canvas); ro.observe(el); io.observe(el); size(); if (calm) { step(3); draw(); } wake(); },
+    unmount() { ro.disconnect(); io.disconnect(); host = null; canvas.remove(); if (raf) cancelAnimationFrame(raf); raf = 0; },
+    scroll(v) { tScroll = Math.max(0, Math.min(1, v)); },
+    crossOver(ms = 1500) { return new Promise(res => { if (calm || dead || !host) return res(); fly = { at: performance.now(), ms, from: camera.position.clone(), look: look.clone(), done: res }; wake(); setTimeout(res, ms + 700); }); },
+    still(t, n = 90) { cancelAnimationFrame(raf); raf = 0; dead = true; for (let i = 0; i < n; i++) step(t / n); size(); draw(); },
+  };
+}

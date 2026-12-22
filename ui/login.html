@@ -37,10 +37,20 @@
         body: JSON.stringify({ email: document.getElementById("email").value, password: document.getElementById("password").value }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.detail || "Couldn't sign in.");
+      if (window.crossOver) await window.crossOver();
       location.replace("/");
     } catch (e) { msg.textContent = e.message; b.disabled = false; }
   });
 </script>
 <script>document.getElementById("pwshow").addEventListener("click",function(){var i=document.getElementById("password"),v=i.type==="password";i.type=v?"text":"password";this.textContent=v?"Hide":"Show";});</script>
+<script type="module">
+  // 2.0.0: the bridge in 3D; signing in takes you across it. Without it (an older machine, reduced motion) the drawn bridge stays.
+  let still = matchMedia("(prefers-reduced-motion: reduce)").matches; try { still = still || localStorage.getItem("sb-motion") === "still"; } catch (e) { /* storage is off */ }
+  if (!still) try {
+    const { createScene } = await import("/ui/scene3d.js"), stage = document.querySelector(".gate-stage"), gl = createScene({ shot: "gate" });
+    stage.classList.add("has-gl"); gl.mount(stage, "gate");
+    window.crossOver = async () => { try { sessionStorage.setItem("sb-intro", "1"); } catch (e) { /* storage is off */ } document.body.classList.add("crossing"); await gl.crossOver(1600); };
+  } catch (e) { /* the drawn bridge stays */ }
+</script>
 </body>
 </html>
