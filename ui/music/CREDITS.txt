@@ -1,0 +1,9 @@
+The music on the sign-in page
+
+Johann Sebastian Bach, Cello Suite No. 1 in G major, BWV 1007, Prelude (about 1720; the music itself is in the public domain).
+Recording by Philip Milman, https://pmmusic.pro  Funded by Ludwig and Schlatt ("Lud and Schlatt's Musical Emporium").
+Licence: Creative Commons Attribution 3.0, https://creativecommons.org/licenses/by/3.0/
+Recorded on: https://commons.wikimedia.org/wiki/File:Bach_-_Cello_Suite_no._1_in_G_major,_BWV_1007_-_I._Pr%C3%A9lude,_Lud_and_Schlatts_Musical_Emporium.ogg
+File taken from https://pmmusic.pro/downloads/ on 22 December 2026.
+Changes: made a little louder; gate.m4a is the whole piece, ride.m4a and ride-short.m4a are its last seconds.
+The licence asks for this credit to stay with the music. The sign-in page shows it while the sound is on.

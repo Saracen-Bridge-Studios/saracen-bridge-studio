@@ -28,14 +28,14 @@ def test_the_ride_can_be_skipped_and_is_short_the_second_time():
     assert "if (pace > 110) ms = Math.min(ms, 2600)" in LOT
 
 
-def test_sound_is_off_until_asked_for_and_made_here():
-    """2.4.2 (Tim, 22 Dec: "the muic sucks i weanted more magical maybe something like a cello and a calssical piece"): Bach, from our own files."""
-    assert 'store("sb-sound") === "on"' in LOGIN and "http" not in SOUND
-    build = (ROOT / "scripts" / "build_music.py").read_text(encoding="utf-8")
-    assert "BWV 1007" in build and build.count('"G2 D3 B3 A3 B3 D3 B3 D3 G2 D3 B3 A3 B3 D3 B3 D3"') == 1
+def test_sound_is_off_until_asked_for_and_is_a_real_licensed_recording():
+    """2.4.2 (Tim, 22 Dec: "this is heavily synthised and not doing it justice"): a real cello, kept with the credit its licence asks for."""
+    assert 'store("sb-sound") === "on"' in LOGIN and "http" not in SOUND and "createOscillator" not in SOUND
+    credit = (ROOT / "ui" / "music" / "CREDITS.txt").read_text(encoding="utf-8")
+    assert "Philip Milman" in credit and "creativecommons.org/licenses/by/3.0" in credit and "BWV 1007" in credit
+    assert "Philip Milman, CC BY 3.0" in LOGIN and '$("cred").hidden = !want' in LOGIN
     for n in ("gate", "ride", "ride-short"):
-        f = ROOT / "ui" / "music" / f"{n}.m4a"
-        assert 40_000 < f.stat().st_size < 800_000 and f'"{n}"' in SOUND
+        assert 60_000 < (ROOT / "ui" / "music" / f"{n}.m4a").stat().st_size < 3_500_000 and n in SOUND
 
 
 def test_a_wrong_password_is_said_in_words_as_well_as_lights():

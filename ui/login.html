@@ -35,7 +35,7 @@
   </div>
   </div>
 </main>
-<div class="lot-tools"><button type="button" class="btn sm quiet" id="snd" aria-pressed="false" hidden>Sound off</button><button type="button" class="btn sm" id="skip" hidden>Skip</button></div>
+<div class="lot-tools"><a id="cred" class="lot-credit" href="/ui/music/CREDITS.txt" target="_blank" rel="noopener" hidden>Bach, Cello Suite No. 1. Philip Milman, CC BY 3.0</a><button type="button" class="btn sm quiet" id="snd" aria-pressed="false" hidden>Sound off</button><button type="button" class="btn sm" id="skip" hidden>Skip</button></div>
 <script>
   const f = document.getElementById("f"), msg = document.getElementById("msg");
   f.addEventListener("submit", async ev => {
@@ -71,11 +71,11 @@
     $("password").addEventListener("focus", () => jon && jon.mood("listen")); $("password").addEventListener("blur", () => jon && jon.mood("idle")); f.addEventListener("input", () => { if (body.classList.contains("refused")) { body.classList.remove("refused"); settle(); } });
 
     /* sound, only if asked for */
-    let snd = null, AC = window.AudioContext || window.webkitAudioContext, want = store("sb-sound") === "on"; const label = () => { $("snd").textContent = want ? "Sound on" : "Sound off"; $("snd").setAttribute("aria-pressed", String(want)); };
+    let snd = null, AC = window.AudioContext || window.webkitAudioContext, want = store("sb-sound") === "on"; const label = () => { $("snd").textContent = want ? "Sound on" : "Sound off"; $("snd").setAttribute("aria-pressed", String(want)); $("cred").hidden = !want; };
     const tune = async () => { if (!want || !AC) return null; if (!snd) { const { lotSound } = await import("/ui/lot-sound.js"); const ctx = new AC(); snd = Object.assign(lotSound(ctx), { ctx }); } if (snd.ctx.state === "suspended") await snd.ctx.resume(); return snd; };
-    if (AC && !calm) { $("snd").hidden = false; label(); $("snd").addEventListener("click", async () => { want = !want; store("sb-sound", want ? "on" : "off"); label(); if (want) tune().then(s => s && s.arrive()).catch(() => {}); else if (snd) { snd.ctx.close(); snd = null; } });
+    if (AC && !calm) { $("snd").hidden = false; label(); import("/ui/lot-sound.js").catch(() => {}); $("snd").addEventListener("click", async () => { want = !want; store("sb-sound", want ? "on" : "off"); label(); if (want) tune().then(s => s && s.arrive()).catch(() => {}); else if (snd) { snd.stop(); snd.ctx.close(); snd = null; } });
       /* a browser lets a page play nothing until it is touched: if sound was left on, it starts with the first click or key */
-      if (want) { fetch("/ui/music/gate.m4a").catch(() => {}); for (const w of ["pointerdown", "keydown"]) addEventListener(w, () => { if (want && !body.classList.contains("admitted")) tune().then(s => s && s.arrive()).catch(() => {}); }, { once: true }); } }
+      if (want) { for (const w of ["pointerdown", "keydown"]) addEventListener(w, () => { if (want && !body.classList.contains("admitted")) tune().then(s => s && s.arrive()).catch(() => {}); }, { once: true }); } }
 
     window.gateNo = () => { body.classList.remove("refused"); void body.offsetWidth; body.classList.add("refused"); lot.deny(); lot.say("Check your pass"); if (jon) jon.mood("concern"); clearTimeout(back); back = setTimeout(settle, 5200); if (want) tune().then(s => s && s.no()).catch(() => {}); };
     window.openGate = async who => {
