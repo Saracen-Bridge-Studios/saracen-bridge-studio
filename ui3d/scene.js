@@ -13,6 +13,8 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 
+export { createJonny } from "./jonny.js";   /* same three.js, one download */
+
 const HALF = 32, RISE = 15.5, WATER = -4.6, RIB = 3.4;
 const arch = x => RISE * (1 - (x / HALF) ** 2);
 /* where the camera stands for each page; `look` is what it faces. Pointer and scroll move it a little from here. */

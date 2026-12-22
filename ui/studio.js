@@ -279,8 +279,34 @@ function jonSvg(mini) {
     ${mini ? "" : `<path d="M54 160 h40 M106 160 h40" stroke="rgba(242,192,77,.35)" stroke-width="2"/>`}
   </g></svg>`;
 }
-const JON = { dock: null, bubble: null, moodTimer: null, blinkTimer: null };
+const JON = { dock: null, bubble: null, moodTimer: null, blinkTimer: null, fig: null };
+/* 2.1.0: Jonny in 3D (ui3d/jonny.js). One figure, moved between the corner and his chat; the drawing stays for small icons, for
+   Motion: Still, and for a machine that can't draw him. */
+async function jonAlive() {
+  if (calmNow() || JON.fig === false) return;
+  try { const m = await import(`/ui/scene3d.js?v=${VERSION}`); JON.fig = JON.fig || m.createJonny({ on: jonHeard }); } catch (e) { JON.fig = false; return; }
+  jonPlace("enter"); jonPremiere();
+}
+function jonHeard(what) { if (what === "gone") { JON.fig = false; document.querySelectorAll(".has-3d").forEach(n => n.classList.remove("has-3d")); document.body.classList.remove("jon-3d"); } }
+function jonPlace(...acts) {
+  if (!JON.fig) return; const to = ASK.open && ASK.node ? ASK.node.box.querySelector(".ask-stage") : JON.dock; if (!to) return;
+  if (JON.fig.host && JON.fig.host !== to) JON.fig.host.classList.remove("has-3d");
+  if (!JON.fig.mount(to)) return; to.classList.add("has-3d"); document.body.classList.add("jon-3d"); JON.fig.light(ASK.open ? 1 : 0); if (acts.length) JON.fig.play(...acts);
+}
+/* his entrance: once a day, on Home, he walks on in a spotlight, takes a bow and calls action. He never does it over your work. */
+function jonPremiere() {
+  const today = new Date().toDateString(), home = /^(#\/?)?$/.test(location.hash);
+  try { if (!home || !tipsOn() || localStorage.getItem("jon-premiere") === today) return; localStorage.setItem("jon-premiere", today); } catch (e) { return; }
+  const d = JON.dock, h = new Date().getHours(), name = ((WEB.user || {}).name || "").split(" ")[0], hi = `Good ${h < 12 ? "morning" : h < 18 ? "afternoon" : "evening"}${name ? ", " + name : ""}.`;
+  d.dataset.scale = 2.4; d.classList.add("premiere"); JON.fig.resize(); JON.fig.light(1); JON.fig.play("enter", "bow", "snap");
+  const card = el("div", { class: "jon-line", role: "status" }); document.body.append(card);
+  const say = t => { card.textContent = t; card.classList.remove("in"); void card.offsetWidth; card.classList.add("in"); };
+  let over = false; const times = [setTimeout(() => say(jonIntro() + hi), 1700), setTimeout(() => say("Quiet on set…"), 4300), setTimeout(() => { say("And… action!"); JON.fig && JON.fig.burst(0, .4, 60, 2); }, 4950), setTimeout(() => end(), 6900)];
+  function end() { if (over) return; over = true; times.forEach(clearTimeout); d.classList.remove("premiere"); card.remove(); removeEventListener("hashchange", end); removeEventListener("pointerdown", end, true); if (JON.fig && !ASK.open) JON.fig.light(0); setTimeout(() => { delete d.dataset.scale; JON.fig && JON.fig.resize(); }, 900); }
+  addEventListener("hashchange", end); addEventListener("pointerdown", end, true);                 /* the moment you do anything, he gets out of the way */
+}
 function jonMood(m, ms) {   // talk | think | wave | hop | concern | null
+  if (JON.fig) { if (m === "wave" || m === "hop") JON.fig.play(m); else JON.fig.mood(m || "idle"); }
   document.querySelectorAll(".jon").forEach(n => ["talk", "think", "wave", "hop", "concern"].forEach(k => n.classList.toggle(k, k === m)));
   clearTimeout(JON.moodTimer);
   if (m && ms) JON.moodTimer = setTimeout(() => jonMood(null), ms);
@@ -322,6 +348,8 @@ function jonDock() {
       });
     }, { passive: true });
     jonBlink();
+    dock.addEventListener("pointerenter", () => { if (JON.fig && Date.now() - (JON.waved || 0) > 9000) { JON.waved = Date.now(); JON.fig.play("wave"); } });
+    setTimeout(jonAlive, 900);
   }
   JON.dock = dock;
   return dock;
@@ -524,10 +552,11 @@ function askBuild() {
     el("button", { type: "button", class: "icon-btn", title: "Report a bug on this page", "aria-label": "Report a bug on this page", onclick: reportBug }, icon("bug")),
     el("button", { type: "button", class: "icon-btn", title: "New conversation", "aria-label": "New conversation", onclick: () => { if (ASK.busy) ASK.busy.abort(); ASK.msgs = []; askSave(); draw(); } }, icon("trash")),
     el("button", { type: "button", class: "icon-btn", title: "Close (Esc)", "aria-label": "Close", onclick: () => askToggle(false) }, icon("x")));
-  const box = el("aside", { class: "ask", "aria-label": "Ask Jonny", "aria-hidden": "true" }, head, list,
+  const box = el("aside", { class: "ask", "aria-label": "Ask Jonny", "aria-hidden": "true" }, head, el("div", { class: "ask-stage", "aria-hidden": "true" }), list,
     el("div", { class: "ask-compose" }, el("div", { class: "field" }, input, send), el("div", { class: "meta" }, share, el("span", { class: "hint" }, "Enter to send · Shift+Enter new line"))));
   const grow = () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 160) + "px"; };
-  input.addEventListener("input", grow);
+  let ears = 0;
+  input.addEventListener("input", () => { grow(); if (JON.fig && !ASK.busy) { JON.fig.mood("listen"); clearTimeout(ears); ears = setTimeout(() => ASK.busy || JON.fig && JON.fig.mood("idle"), 1800); } });
   input.addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); go(); } });
   box.addEventListener("keydown", e => { if (e.key === "Escape") askToggle(false); });
   share.addEventListener("click", () => { ASK.share = !ASK.share; share.setAttribute("aria-pressed", String(ASK.share)); share.lastChild.textContent = ASK.share ? "Reads this page" : "Page not shared"; });
@@ -582,7 +611,7 @@ function askBuild() {
   };
   const nearBottom = () => list.scrollHeight - list.scrollTop - list.clientHeight < 80;
   const draw = () => {
-    put(head.querySelector(".sub"), askEngineLine());
+    put(head.querySelector(".sub"), askEngineLine()); box.classList.toggle("chatting", !!ASK.msgs.length);
     send.replaceChildren(icon(ASK.busy ? "stop" : "send")); send.classList.toggle("busy", !!ASK.busy); send.setAttribute("aria-label", ASK.busy ? "Stop" : "Send");
     if (!ASK.msgs.length) {
       const off = !AI.connected && !(AI.cloud && AI.cloud.active && AI.cloud.active.chat);
@@ -634,6 +663,7 @@ function askBuild() {
       else reply.error = e.message + (/settings|key|engine/i.test(e.message) ? "\n\n[Open Settings](#/settings)" : "");
     } finally {
       clearTimeout(slow); reply.live = false; reply.waiting = null; ASK.busy = null; askSave(); jonMood(reply.error ? "concern" : null, reply.error ? 2500 : 0); draw(); input.focus();
+      if (JON.fig && !reply.error) JON.fig.play("snap");
     }
   }
   document.body.append(box); askLoad();
@@ -641,11 +671,12 @@ function askBuild() {
   return ASK.node;
 }
 function askToggle(force) {
-  const n = ASK.node || askBuild();
+  const n = ASK.node || askBuild(), was = ASK.open;
   ASK.open = force === undefined ? !ASK.open : !!force;
   n.box.classList.toggle("open", ASK.open); n.box.setAttribute("aria-hidden", String(!ASK.open));
   document.body.classList.toggle("asking", ASK.open);
   if (ASK.open) jonHide();
+  if (JON.fig && was !== ASK.open) jonPlace("enter", ...(ASK.open && !ASK.msgs.length ? ["bow"] : []));
   if (ASK.open) { n.draw(); setTimeout(() => n.input.focus(), 60); }
 }
 
