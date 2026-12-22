@@ -36,3 +36,10 @@ def test_sign_in_never_waits_on_the_3d():
     """If the scene can't load, signing in goes straight through; if it stalls, the flight has a time limit."""
     assert "if (window.crossOver) await window.crossOver();" in LOGIN
     assert "setTimeout(res, ms + 700)" in (ROOT / "ui3d" / "scene.js").read_text(encoding="utf-8")
+
+
+def test_a_turning_page_keeps_its_margins_and_covers_the_page_below():
+    # margins are percentages: a page laid straight in a narrow strip loses them, and its text jumps to the corner mid-turn
+    assert 'class: "wide"' in BOOK and "width:${W}px` }, c)" in BOOK and ".wide { position: absolute" in CSS
+    # in the same plane as the page below, the page below shows through the closed cover
+    assert ".leaf { left: 50%; transform: translateZ(1px)" in CSS

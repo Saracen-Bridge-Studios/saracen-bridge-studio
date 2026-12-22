@@ -43,13 +43,14 @@ function screenplay(recent) {
     [...tabs.children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === at))); prev.disabled = at <= 0; next.disabled = at >= spreads.length - 1; };
 
   /* build the turning sheet: `front` faces you before the turn (it lies on the right), `back` after it (on the left) */
+  /* `.wide` is a full page wide: a page's margins are percentages of what holds it, so laid straight in a strip its text jumps to the corner */
   function sheet(front, back) {
-    const W = R.clientWidth, w = W / N, strips = [];
-    const slice = (page, x, cls) => { const f = el("div", { class: "face " + cls }), c = page.cloneNode(true); c.style.cssText += `;position:absolute;top:0;left:${-x}px;width:${W}px;height:100%`; c.querySelectorAll("a").forEach(a => a.removeAttribute("href")); f.append(c, el("i", { class: "shade" })); return f; };
+    const hard = front === cover, n = hard ? 1 : N, lap = hard ? 0 : 1.6, W = R.clientWidth, w = W / n, strips = [];   /* the cover is one stiff board; `lap` hides the seams */
+    const slice = (page, x, cls) => { const f = el("div", { class: "face " + cls }), c = page.cloneNode(true); c.querySelectorAll("a").forEach(a => a.removeAttribute("href"));
+      f.append(el("div", { class: "wide", style: `left:${-x}px;width:${W}px` }, c), el("i", { class: "shade" })); return f; };
     let host = leaf; leaf.replaceChildren();
-    for (let k = 0; k < N; k++) { const s = el("div", { class: "strip", style: `width:${w + .7}px;left:${k ? w : 0}px` }); s.append(slice(front, k * w, "ff"), slice(back, W - (k + 1) * w, "fb")); host.append(s); strips.push(s); host = s; }
+    for (let k = 0; k < n; k++) { const s = el("div", { class: "strip", style: `width:${w + lap}px;left:${k ? w : 0}px` }); s.append(slice(front, k * w, "ff"), slice(back, W - (k + 1) * w - lap, "fb")); host.append(s); strips.push(s); host = s; }
     leaf.style.display = "";
-    const hard = front === cover;
     return t => { const lift = Math.sin(Math.PI * t), bend = hard ? 0 : lift * 62, base = -180 * t + (hard ? 0 : bend * .5 * (1 - t) - bend * .5 * t); let a = base;
       strips.forEach((s, k) => { const d = k ? (bend * (t < .5 ? 1 : -1) * Math.abs(1 - 2 * t) ** .4 * -1) / N : 0, ang = k ? d : base; a = k ? a + d : base; s.style.transform = `rotateY(${ang}deg)`;
         const lit = Math.cos((a + 90) * Math.PI / 180); s.children[0].lastChild.style.opacity = Math.max(0, Math.min(.62, .06 + (1 - Math.abs(Math.cos(a * Math.PI / 180))) * .5)); s.children[1].lastChild.style.opacity = Math.max(0, Math.min(.6, (1 - Math.abs(Math.cos(a * Math.PI / 180))) * .46 + (lit < 0 ? .05 : 0))); });
