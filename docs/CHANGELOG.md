@@ -4,6 +4,13 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 2.4.3 (22 Dec 2026), the show plays for everyone
+Tim, on his laptop: "Where did the whole 3 d going into yeh gates being greeted by Johnny ... It just logged into this", "It's a still image", then
+"I want everyone to see the animations by default".
+- Changed: the entrance, the 3D bridge, Jonny and the page turns now play by default on every computer, including those with Windows animations off.
+- New: "Stop motion" on the sign-in page, for anyone who needs it still. It is remembered in that browser, and the pass then offers "Play the entrance". On a computer that asks for less motion, Home shows the same button once. Settings has the choice as before.
+- The email typed so far is carried over when the page starts again. The password never is. (S-179)
+
 ## 2.4.2 (22 Dec 2026), Bach at the gate
 Tim, 22 Dec: "the muic sucks i weanted more magical maybe something like a cello and a calssical piece", then "one of my favorite songs can we not get better version this is heavily synthised and not doing it justice".
 - Changed: the music on the sign-in page is the Prelude from Bach's Cello Suite No. 1 in G (BWV 1007), a real recording by Philip Milman. The whole piece plays at the gate; when the gate opens it goes to its own last bars, and the final chord lands as you reach the bridge. A wrong password drops the music back instead of buzzing.

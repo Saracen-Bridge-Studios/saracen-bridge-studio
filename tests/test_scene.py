@@ -24,9 +24,9 @@ def test_the_scene_clock_never_runs_backwards():
 def test_everything_moving_can_be_switched_off_but_nobody_is_left_with_a_flat_page():
     """2.3.3 (Tim, 22 Dec: "None of the 3d worked on my laptop everything is 2d"): Windows' animation setting, or graphics acceleration
     being off, swapped the whole Studio for flat drawings and never said so. Now it stands still in 3D, or shows a picture of the 3D, says why,
-    and offers motion in one click."""
+    and since 2.4.3 (Tim: "I want everyone to see the animations by default") it plays unless stopped, which is one click."""
     theme = (UI / "theme.js").read_text(encoding="utf-8")
-    assert 'calm = pref === "still" || pref === "auto" && os' in theme                                   # the person's own choice wins
+    assert 'calm = pref === "still";' in theme                                   # the person's own choice, and since 2.4.3 only that
     assert "SB_MOTION.calm" in LOGIN and "/ui/brand/still/gate-" in LOGIN and "calmNow()" in BOOK
     for part in ("async function bridgeIn", "async function jonAlive", "async function turnTo"):
         assert "calmNow()" in JS[JS.index(part):][:420], part
@@ -34,7 +34,7 @@ def test_everything_moving_can_be_switched_off_but_nobody_is_left_with_a_flat_pa
     assert "prefers-reduced-motion" not in CSS                                                          # one switch, html.calm
     for f in ("scene.js", "jonny.js", "lot.js"):
         assert "failIfMajorPerformanceCaveat" not in (ROOT / "ui3d" / f).read_text(encoding="utf-8")
-    assert "Turn on motion" in JS and "graphics acceleration" in JS
+    assert "Stop motion" in JS and "graphics acceleration" in JS
     for t in re.findall(r'^  \["(\w+)", "', theme, re.M):
         for what in ("bridge", "gate", "jonny"):
             assert (UI / "brand" / "still" / f"{what}-{t}.webp").stat().st_size > 3000, (what, t)

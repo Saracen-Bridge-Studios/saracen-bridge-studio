@@ -61,3 +61,13 @@ def test_the_stages_are_the_studio_s_own_parts():
     names = re.search(r"const STAGES = (\[\[.*?\]\]);", LOT).group(1)
     for n in ("Development", "Production", "Sales & Marketing", "Finance", "Creative"):
         assert n in names
+
+
+def test_the_show_plays_for_everyone_and_can_be_stopped():
+    """2.4.3 (Tim, 22 Dec: "I want everyone to see the animations by default"): the computer's setting no longer holds the page still, and stopping it is one click."""
+    theme = (ROOT / "ui" / "theme.js").read_text(encoding="utf-8")
+    assert 'calm = pref === "still";' in theme and 'pref === "auto" && os' not in theme
+    assert 'id="rest" hidden>Stop motion<' in LOGIN and '$("rest").hidden = calm;' in LOGIN and 'motion("still")' in LOGIN
+    assert 'id="play">Play the entrance<' in LOGIN and '$("still").hidden = !calm' in LOGIN and 'motion("full")' in LOGIN
+    carried = re.findall(r'sessionStorage.setItem\("sb-email", ([^;]+)\)', LOGIN)
+    assert carried == ['$("email").value'] and ".pass-still[hidden] { display: none; }" in CSS      # the email comes along, never the password

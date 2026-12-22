@@ -104,13 +104,13 @@ function pictureOf(what) {
   const img = el("img", { class: what === "bridge" ? "gl" : "jon-gl jon-still", alt: "", "aria-hidden": "true" }), src = () => { img.src = `/ui/brand/still/${what}-${SB_THEME.id}.webp?v=${VERSION}`; }, no = () => {}; src();
   const it = { picture: true, host: null, theme: src, mount(h) { it.host = h; h.prepend(img); return true; }, unmount() { it.host = null; img.remove(); }, scroll: no, play: no, mood: no, light: no, mouth: no, burst: no, resize: no }; return it;
 }
-/* say why it isn't moving, and put the fix one click away. Closed once, it stays closed. */
+/* a computer that asks for less motion gets the stop button up front; no 3D gets the reason. Closed once, it stays closed. */
 function motionNote() {
   const box = el("div"); let shut = false; try { shut = localStorage.getItem("sb-motion-note") === "closed"; } catch (e) { /* ask again next time */ }
   const close = el("button", { type: "button", class: "btn sm quiet", onclick: () => { try { localStorage.setItem("sb-motion-note", "closed"); } catch (e) { /* only for now */ } box.remove(); } }, "Leave it");
-  box.fill = () => { if (shut) return; const off = GL && GL.picture; if (!off && !(calmNow() && motionPref() === "auto")) return;
+  box.fill = () => { if (shut) return; const off = GL && GL.picture; if (!off && !(SB_MOTION.os && motionPref() === "auto")) return;
     put(box, el("div", { class: "motion-note" }, el("span", {}, off ? "This is a picture of the 3D bridge: graphics acceleration is off in this browser. In Edge or Chrome, open Settings, search for “graphics acceleration”, turn it on and restart the browser."
-      : "The bridge and Jonny are standing still because animations are turned off on this computer."), off ? null : el("button", { type: "button", class: "btn sm", onclick: () => { try { localStorage.setItem("sb-motion", "full"); } catch (e) { return toast("bad", "Couldn't keep that", "This browser isn't saving settings."); } location.reload(); } }, "Turn on motion"), close)); };
+      : "Animations are off in this computer's settings. The Studio plays its own; you can stop them here."), off ? null : el("button", { type: "button", class: "btn sm", onclick: () => { try { localStorage.setItem("sb-motion", "still"); } catch (e) { return toast("bad", "Couldn't keep that", "This browser isn't saving settings."); } location.reload(); } }, "Stop motion"), close)); };
   return box;
 }
 async function bridgeIn(host, shot) {
@@ -3836,7 +3836,7 @@ function displayCard() {
     put(now, pref === "auto" ? `Showing at ${Math.round(z * 100)}% for this window.` : `Pinned at ${Math.round(z * 100)}%.`);
   };
   draw();
-  const motion = el("div", { style: "margin-top:18px" }, el("b", {}, "Motion"), el("p", { class: "muted small", style: "margin:4px 0 10px" }, "The 3D bridge, Jonny, the turning script and page turns. " + (SB_MOTION.os ? "Animations are turned off on this computer; Full turns them on here only." : "Still shows the same pages without them.")),
+  const motion = el("div", { style: "margin-top:18px" }, el("b", {}, "Motion"), el("p", { class: "muted small", style: "margin:4px 0 10px" }, "The 3D bridge, Jonny, the turning script and page turns. " + (SB_MOTION.os ? "This computer asks for less motion; Still stops it here." : "Still shows the same pages without them.")),
     el("div", { class: "tabs sizes", role: "group", "aria-label": "Motion", style: "margin:0" }, [["full", "Full"], ["still", "Still"]].map(([v, l]) => el("button", { type: "button", "aria-pressed": String((calmNow() ? "still" : "full") === v), onclick: () => {
       try { localStorage.setItem("sb-motion", v); } catch (e) { return toast("bad", "Couldn't keep that", "This browser isn't saving settings."); } location.reload(); } }, l))));
   return el("div", { class: "card side-card", style: "margin-top:20px" }, el("h2", {}, icon("eye"), "Display"),
