@@ -49,7 +49,8 @@ def test_the_book_never_restyles_the_tool_pages():
     # 2.0.0 went out with `.wide`, `.stack` and `.pg` for the book: names the tool pages and Settings already used, so their panels
     # collapsed over each other. A name the pages use may only be styled here through something that belongs to 2.0.0.
     ours = {"hero", "has-gl", "span-art", "gate-page", "gate-stage", "main", "credits", "suite-title", "calm",
-            "jon-dock", "jon-3d", "jon-gl", "jon-line", "has-3d", "ask-stage"}                # 2.1.0: Jonny's own
+            "jon-dock", "jon-3d", "jon-gl", "jon-line", "has-3d", "ask-stage",
+            "ask", "ask-head", "ask-list", "ask-empty", "ask-compose", "ask-size", "msg"}                # 2.1.0: Jonny's own
     pages = JS + "".join((UI / f).read_text(encoding="utf-8") for f in ("room.js", "room-meet.js", "room-callsheet.js"))
     used = {c for q in re.findall(r"""class["\s]*[:=]\s*[`"']([^`"']+)""", pages) for c in re.split(r"[\s${}]+", q)}
     rules = re.sub(r"/\*.*?\*/", "", CSS[CSS.index("*/", CSS.index("= 2.0.0 (Tim")) + 2:], flags=re.S)

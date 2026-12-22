@@ -148,10 +148,10 @@ export function createJonny({ calm = false, on = () => {} } = {}) {
   const FLOOR = -1.62;
 
   /* light and magic: a pool of light, a beam, and stardust */
-  const glow = (w, h, frag) => new Mesh(new PlaneGeometry(w, h), new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { k: { value: 0 } }, vertexShader: "varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", fragmentShader: `varying vec2 v; uniform float k; void main(){ ${frag} }` }));
+  const glow = (w, h, frag) => new Mesh(new PlaneGeometry(w, h), new ShaderMaterial({ transparent: true, depthWrite: false, premultipliedAlpha: true, blending: AdditiveBlending, uniforms: { k: { value: 0 } }, vertexShader: "varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }", fragmentShader: `varying vec2 v; uniform float k; void main(){ ${frag} }` }));
   const shade = new Mesh(new PlaneGeometry(3.6, .8), new ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { k: { value: .6 } }, vertexShader: glow(1, 1, "").material.vertexShader, fragmentShader: "varying vec2 v; uniform float k; void main(){ float d = length((v - .5) * 2.); gl_FragColor = vec4(0., 0., 0., k * smoothstep(1., 0., d)); }" })); shade.position.set(0, FLOOR - .02, -.3); scene.add(shade);
-  const pool = glow(4.8, 1.1, "float d = length((v - .5) * 2.); float a = smoothstep(1., .1, d) * k * .55; gl_FragColor = vec4(vec3(1., .8, .45) * a, a * .6);"); pool.position.set(0, FLOOR - .03, -.35); scene.add(pool);
-  const beam = glow(4.6, 6.4, "float w = mix(.95, .12, v.y); float x = abs(v.x - .5) * 2.; float a = smoothstep(w, w * .25, x) * smoothstep(0., .12, v.y) * smoothstep(1., .55, v.y) * k * .2; gl_FragColor = vec4(vec3(1., .85, .58) * a, a * .5);"); beam.position.set(0, FLOOR + 3, -.9); scene.add(beam);
+  const pool = glow(4.8, 1.1, "float d = length((v - .5) * 2.); float a = smoothstep(1., .1, d) * k * .3; gl_FragColor = vec4(vec3(1., .8, .45) * a, 0.);"); pool.position.set(0, FLOOR - .03, -.35); scene.add(pool);
+  const beam = glow(4.6, 6.4, "float w = mix(.95, .12, v.y); float x = abs(v.x - .5) * 2.; float a = smoothstep(w, w * .25, x) * smoothstep(0., .12, v.y) * smoothstep(1., .55, v.y) * k * .11; gl_FragColor = vec4(vec3(1., .85, .58) * a, 0.);"); beam.position.set(0, FLOOR + 3, -.9); scene.add(beam);
   const M = 320, dp = new Float32Array(M * 3), ds = new Float32Array(M), dust = [...Array(M)].map(() => ({ life: 0, max: 1, x: 0, y: 0, z: 0, vx: 0, vy: 0, s: 1, w: 0 })), dg = new BufferGeometry(); dg.setAttribute("position", new BufferAttribute(dp, 3)); dg.setAttribute("size", new BufferAttribute(ds, 1));
   const stars = new Points(dg, new ShaderMaterial({ transparent: true, depthWrite: false, blending: AdditiveBlending, uniforms: { px: { value: 1 } }, vertexShader: "attribute float size; uniform float px; void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); gl_PointSize = size * px; }",
     fragmentShader: "void main(){ vec2 p = abs(gl_PointCoord - .5) * 2.; float s = max(0., 1. - length(p)); float x = max(0., 1. - (p.x * 9. + p.y)) + max(0., 1. - (p.y * 9. + p.x)); float a = s * s * .5 + s * x; if (a < .01) discard; gl_FragColor = vec4(mix(vec3(1., .72, .25), vec3(1., .97, .85), clamp(a, 0., 1.)) * a, a * .7); }" })); stars.frustumCulled = false; stars.renderOrder = 5; scene.add(stars);
@@ -224,6 +224,9 @@ export function createJonny({ calm = false, on = () => {} } = {}) {
     mood(m) { m = MOODS[m] ? m : "idle"; if (m !== mood) { mood = m; moodT = 0; wake(); } },
     play(name, ...then) { queue = then; play(name); },
     light(v) { lite = v; wake(); },
+    /* how he's finished: "lacquer" (polished) or "satin" (soft light, no hard shine) */
+    finish(f) { const s = f === "satin"; gold.color.set(s ? 0xd2ad6c : 0xf0b942); gold.roughness = s ? .44 : .2; lip.color.set(s ? 0xdcb97a : 0xf6c95a); lacquer.color.set(s ? 0x17131c : 0x1b0d33); lacquer.roughness = s ? .72 : .34; lacquer.clearcoat = s ? .12 : 1; lacquer.clearcoatRoughness = s ? .6 : .08;
+      patent.roughness = s ? .42 : .16; patent.clearcoat = s ? .35 : 1; band.roughness = s ? .55 : .3; cloth.color.set(s ? 0x4b3270 : 0x5b27b0); draw(); },
     mouth(open, wide = 1) { voice = open == null ? null : { open, wide }; wake(); },
     burst(x = 0, y = 1, n = 40, k = 1.2) { burst(x, y, n, k); wake(); },
     /* for tests and films: stop the clock and move it by hand */

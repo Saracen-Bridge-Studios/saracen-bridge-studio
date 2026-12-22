@@ -39,7 +39,7 @@ function put(node, ...kids) { node.replaceChildren(...kids.flat(Infinity).filter
 function errBox(e) { return el("div", { class: "err" }, String(e.message || e)); }
 
 /* ---------------- icons: one family, 1.5 stroke, round caps, 24 grid ---------------- */
-const ICONS = {
+const ICONS = { grow: "M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7",
   bug: "M8.5 8.5a3.5 3.5 0 0 1 7 0M7.5 11a2.5 2.5 0 0 1 2.5-2.5h4a2.5 2.5 0 0 1 2.5 2.5v4.5a4.5 4.5 0 0 1-9 0zM12 12v8M9 5.5 7.5 3.5M15 5.5l1.5-2M7.5 13H4M20 13h-3.5M7.7 17 5 19M16.3 17l2.7 2M7.6 10 5 8M16.4 10 19 8",
   home: "M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z",
   coverage: "M7 3h7l4 4v14H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM14 3v4h4M9.5 11h6M9.5 14.5h6M9.5 18h3.5",
@@ -551,6 +551,7 @@ function askBuild() {
     el("span", { class: "jon jon-avatar", html: jonSvg(true) }),
     el("div", { class: "grow" }, el("div", { class: "ttl" }, "Ask Jonny"), el("div", { class: "sub" })),
     el("button", { type: "button", class: "icon-btn", title: "Report a bug on this page", "aria-label": "Report a bug on this page", onclick: reportBug }, icon("bug")),
+    el("button", { type: "button", class: "icon-btn ask-size", title: "Bigger window", "aria-label": "Bigger window", "aria-pressed": "false", onclick: e => { const on = !box.classList.contains("ask-roomy"); box.classList.toggle("ask-roomy", on); e.currentTarget.setAttribute("aria-pressed", String(on)); askPlace(); draw(); } }, icon("grow")),
     el("button", { type: "button", class: "icon-btn", title: "New conversation", "aria-label": "New conversation", onclick: () => { if (ASK.busy) ASK.busy.abort(); ASK.msgs = []; askSave(); draw(); } }, icon("trash")),
     el("button", { type: "button", class: "icon-btn", title: "Close (Esc)", "aria-label": "Close", onclick: () => askToggle(false) }, icon("x")));
   const box = el("aside", { class: "ask", "aria-label": "Ask Jonny", "aria-hidden": "true" }, head, el("div", { class: "ask-stage", "aria-hidden": "true" }), list,
@@ -667,9 +668,34 @@ function askBuild() {
       if (JON.fig && !reply.error) JON.fig.play("snap");
     }
   }
-  document.body.append(box); askLoad();
+  document.body.append(box); askLoad(); askDrag(box, head);
   ASK.node = { box, draw, input, send: q => { input.value = q; grow(); go(); } };
   return ASK.node;
+}
+/* 2.2.0: the chat is a small window, not a third of the page (Tim, 21 Dec). Drag it by its top bar; it remembers where you left it, as a
+   distance from the bottom right corner, and never leaves the screen or loses the room Jonny needs to stand on it. */
+const askSmall = () => matchMedia("(max-width: 820px)").matches;
+function askPlace(at) {
+  const b = ASK.node ? ASK.node.box : null; if (!b) return;
+  if (askSmall()) { b.style.right = b.style.bottom = ""; return; }
+  if (at) ASK.at = at; else if (!ASK.at) { try { ASK.at = JSON.parse(localStorage.getItem("jonny-window") || "null"); } catch (e) { /* storage is off */ } }
+  if (!ASK.at) return;
+  const z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--uiz")) || 1, W = innerWidth / z, H = innerHeight / z, head = document.body.classList.contains("jon-3d") ? 138 : 8;
+  const fit = (v, top) => Math.round(Math.max(8, Math.min(Number(v) || 0, Math.max(8, top))));
+  b.style.right = fit(ASK.at.r, W - b.offsetWidth - 8) + "px"; b.style.bottom = fit(ASK.at.b, H - b.offsetHeight - head) + "px";
+}
+function askDrag(box, bar) {
+  bar.addEventListener("pointerdown", e => {
+    if (e.button || askSmall() || e.target.closest("button, a")) return;
+    const z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--uiz")) || 1, s = getComputedStyle(box), r = parseFloat(s.right) || 0, b = parseFloat(s.bottom) || 0, x = e.clientX, y = e.clientY;
+    e.preventDefault(); box.classList.add("ask-moving");
+    const move = m => askPlace({ r: r - (m.clientX - x) / z, b: b - (m.clientY - y) / z });
+    const up = () => { removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); box.classList.remove("ask-moving");
+      ASK.at = { r: parseFloat(box.style.right) || r, b: parseFloat(box.style.bottom) || b }; try { localStorage.setItem("jonny-window", JSON.stringify(ASK.at)); } catch (err) { /* it just isn't remembered */ } };
+    addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up);
+  });
+  bar.addEventListener("dblclick", e => { if (e.target.closest("button, a")) return; ASK.at = null; box.style.right = box.style.bottom = ""; try { localStorage.removeItem("jonny-window"); } catch (err) { /* nothing kept */ } });
+  addEventListener("resize", () => askPlace());
 }
 function askToggle(force) {
   const n = ASK.node || askBuild(), was = ASK.open;
@@ -678,6 +704,7 @@ function askToggle(force) {
   document.body.classList.toggle("asking", ASK.open);
   if (ASK.open) jonHide();
   if (JON.fig && was !== ASK.open) jonPlace("enter", ...(ASK.open && !ASK.msgs.length ? ["bow"] : []));
+  if (ASK.open) askPlace();
   if (ASK.open) { n.draw(); setTimeout(() => n.input.focus(), 60); }
 }
 

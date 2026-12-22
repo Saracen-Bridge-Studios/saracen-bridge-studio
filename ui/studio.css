@@ -1420,3 +1420,19 @@ body.asking .jon-dock.has-3d { transform: none; }
 .jon-3d .ask.chatting .ask-stage { height: 132px; } .jon-3d .ask .jon-hero, .jon-3d .ask .jon-avatar { display: none; }
 @media (max-width: 820px) { .jon-dock.has-3d { width: 62px; height: 68px; right: 8px; bottom: 8px; } .jon-3d .jon-bubble { right: 14px; bottom: 88px; } .jon-3d .toasts { bottom: 88px; } .jon-line { right: 16px; bottom: 190px; } .jon-3d .ask-stage { height: 170px; } .jon-3d .ask.chatting .ask-stage { height: 104px; } }
 @media (max-height: 640px) { .jon-3d .ask-stage { height: 130px; } .jon-3d .ask.chatting .ask-stage { height: 84px; } }
+
+/* ================================================================ 2.2.0 (Tim, 21 Dec 2026: "a chat window is a better way to go for talking to him
+   not a one third page"): a small window over the page, with Jonny standing on it. */
+.ask { top: auto; right: 22px; bottom: 22px; width: min(388px, calc(100vw / var(--uiz) - 16px)); height: min(500px, calc(100vh / var(--uiz) - 176px)); overflow: visible; border-radius: 16px; background: #131214; backdrop-filter: none; -webkit-backdrop-filter: none;
+  box-shadow: 0 0 0 1px var(--line-2), 0 34px 80px -18px #000, 0 10px 26px -8px rgba(0, 0, 0, .8); opacity: 0; transform: translateY(18px) scale(.96); transform-origin: 100% 100%; transition: opacity .2s ease, transform .3s var(--ease-out), width .25s var(--ease-out), height .25s var(--ease-out), visibility 0s .3s; }
+.ask.open { opacity: 1; transform: none; transition: opacity .2s ease, transform .3s var(--ease-out), width .25s var(--ease-out), height .25s var(--ease-out), visibility 0s; }
+.ask.ask-roomy { width: min(600px, calc(100vw / var(--uiz) - 16px)); height: min(720px, calc(100vh / var(--uiz) - 176px)); } .ask::before { display: none; }
+.ask-head { padding: 11px 10px 11px 16px; gap: 2px; cursor: grab; touch-action: none; user-select: none; } .ask.ask-moving, .ask.ask-moving .ask-head { cursor: grabbing; } .ask.ask-moving { transition: none; }
+.ask-head .ttl { font-size: 18px; } .ask-head .sub { font-size: 11.5px; margin-top: 2px; } .ask-head .icon-btn { width: 32px; height: 32px; }
+.ask-list { padding: 14px 16px 6px; } .ask-empty { padding: 4px 0 10px; } .ask-empty .hello { font-size: 24px; line-height: 1.16; } .ask-empty p { font-size: 13px; margin: 8px 0 14px; }
+.ask-compose { padding: 10px 12px 11px; background: none; border-radius: 0 0 16px 16px; } .msg.me { background: #26222b; border-color: transparent; }
+.jon-3d .ask-stage, .jon-3d .ask.chatting .ask-stage { display: block; position: absolute; left: auto; right: 22px; bottom: calc(100% - 9px); width: 136px; height: 140px; overflow: visible; background: none; border: 0; pointer-events: none; transition: none; }
+@media (min-width: 821px) { body.asking .toasts { right: 432px; bottom: 22px; } }
+@media (max-width: 820px) { .ask, .ask.ask-roomy { left: 8px; right: 8px; bottom: 8px; width: auto; height: min(560px, calc(100vh / var(--uiz) - 130px)); border-radius: 16px; transform: translateY(18px); } .ask-head { cursor: default; touch-action: auto; } .ask-size { display: none; } .jon-3d .ask-stage, .jon-3d .ask.chatting .ask-stage { right: 12px; width: 98px; height: 102px; bottom: calc(100% - 7px); } }
+@media (max-height: 640px) { .ask, .ask.ask-roomy { height: calc(100vh / var(--uiz) - 120px); } .jon-3d .ask-stage, .jon-3d .ask.chatting .ask-stage { width: 88px; height: 92px; bottom: calc(100% - 6px); } }
+.ask-compose textarea { height: 38px; min-height: 38px; padding: 8px 0; }

@@ -4,6 +4,12 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 2.2.0 (21 Dec 2026), Jonny's chat is a small window
+Tim, 21 Dec: "I think maybe a chat window is a better way to go for talking to him not a one third page".
+- Changed: the chat is a small window in the corner, with Jonny standing on top of it. The page underneath stays usable while it's open.
+- New: drag it by its top bar; it remembers where you left it and can't leave the screen. Double-click the bar to put it back. A button makes it bigger for long answers. On a phone it's a sheet at the bottom.
+- Fixed: the hint in the typing box sat too low. (S-171)
+
 ## 2.1.0 (21 Dec 2026), Jonny in 3D
 Tim, 21 Dec: "Could we animate Johnny more give him a Hollywood voice maybe make this magical. It's Hollywood".
 - New: Jonny is a real 3D character: the same clapperboard, now lacquer and gold with white gloves, patent shoes and a bow tie. He breathes, blinks, glances at your pointer, straightens his tie, taps his foot and waves when you point at him.
