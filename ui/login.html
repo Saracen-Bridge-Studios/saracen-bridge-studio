@@ -45,13 +45,13 @@
 </script>
 <script>document.getElementById("pwshow").addEventListener("click",function(){var i=document.getElementById("password"),v=i.type==="password";i.type=v?"text":"password";this.textContent=v?"Hide":"Show";});</script>
 <script type="module">
-  // 2.0.0: the bridge in 3D; signing in takes you across it. Without it (an older machine, reduced motion) the drawn bridge stays.
-  let still = matchMedia("(prefers-reduced-motion: reduce)").matches; try { still = still || localStorage.getItem("sb-motion") === "still"; } catch (e) { /* storage is off */ }
-  if (!still) try {
-    const { createScene } = await import("/ui/scene3d.js"), stage = document.querySelector(".gate-stage"), gl = createScene({ shot: "gate" }); gl.theme(window.SB_THEME && SB_THEME.three);
+  // 2.0.0: the bridge in 3D; signing in takes you across it. Reduced motion gets it standing still; no 3D gets a picture of it.
+  const stage0 = document.querySelector(".gate-stage"), calm = SB_MOTION.calm;
+  try {
+    const { createScene } = await import("/ui/scene3d.js"), stage = document.querySelector(".gate-stage"), gl = createScene({ shot: "gate", calm }); gl.theme(window.SB_THEME && SB_THEME.three);
     stage.classList.add("has-gl"); gl.mount(stage, "gate");
-    window.crossOver = async () => { try { sessionStorage.setItem("sb-intro", "1"); } catch (e) { /* storage is off */ } document.body.classList.add("crossing"); await gl.crossOver(1600); };
-  } catch (e) { /* the drawn bridge stays */ }
+    if (!calm) window.crossOver = async () => { try { sessionStorage.setItem("sb-intro", "1"); } catch (e) { /* storage is off */ } document.body.classList.add("crossing"); await gl.crossOver(1600); };
+  } catch (e) { const img = new Image(); img.className = "gl"; img.alt = ""; img.onload = () => { stage0.classList.add("has-gl"); stage0.prepend(img); }; img.src = `/ui/brand/still/gate-${SB_THEME.id}.webp`; }
 </script>
 </body>
 </html>

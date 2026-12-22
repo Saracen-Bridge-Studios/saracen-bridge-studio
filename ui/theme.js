@@ -1,3 +1,9 @@
+/* 2.3.3: motion, decided before anything is drawn. "full" or "still" is the person's own choice here and wins; otherwise the computer's
+   setting decides (Windows: Settings > Accessibility > Visual effects > Animation effects). */
+window.SB_MOTION = (() => {
+  let pref = "auto"; try { const v = localStorage.getItem("sb-motion"); if (v === "full" || v === "still") pref = v; } catch (e) { /* storage is off */ }
+  const os = matchMedia("(prefers-reduced-motion: reduce)").matches, calm = pref === "still" || pref === "auto" && os; document.documentElement.classList.toggle("calm", calm); return { pref, os, calm };
+})();
 /* 2.3.0: the Studio's themes. Loaded in the head, before anything is drawn, so a page never flashes the wrong colours.
    The colours themselves are in studio.css (html[data-theme=...]); this keeps the list, the choice, and what the 3D bridge and Jonny wear. */
 window.SB_THEME = (() => {

@@ -52,7 +52,7 @@ function paperTexture() {
 
 export function createScene({ shot = "home", calm = false } = {}) {
   const canvas = document.createElement("canvas"); canvas.className = "gl"; canvas.setAttribute("aria-hidden", "true");
-  const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: !window.__sbForceGL });
+  const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; renderer.setClearColor(0x050505, 1);
   const scene = new Scene(); scene.fog = new FogExp2(0x040306, .0115);
   const camera = new PerspectiveCamera(44, 1, .1, 420);

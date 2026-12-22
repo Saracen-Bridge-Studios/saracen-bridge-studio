@@ -114,7 +114,7 @@ function glove(white, gold, side) {
 
 export function createJonny({ calm = false, on = () => {} } = {}) {
   const canvas = document.createElement("canvas"); canvas.className = "jon-gl"; canvas.setAttribute("aria-hidden", "true");
-  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "low-power", failIfMajorPerformanceCaveat: !window.__sbForceGL });
+  const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "low-power" });
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1; renderer.setClearColor(0, 0);
   const scene = new Scene(), camera = new PerspectiveCamera(24, 1, .1, 60);
   const lamps = [], room = new Scene(), panel = (c, k, w, h, p) => { const m = new Mesh(new PlaneGeometry(w, h), new MeshBasicMaterial({ color: new Color(c).multiplyScalar(k), side: DoubleSide })); m.position.set(...p); m.lookAt(0, 0, 0); room.add(m); lamps.push([m.material, c, k]); };
@@ -162,7 +162,7 @@ export function createJonny({ calm = false, on = () => {} } = {}) {
 
   /* the engine: moods + acts give targets, springs give the pose */
   const pose = { ...REST }, vel = Object.fromEntries(Object.keys(REST).map(k => [k, 0])), st = { gx: 0, gy: 0, hit: false, burst, on };
-  let mood = "idle", act = null, actT = 0, T = 0, moodT = 0, blink = 2, blinking = 0, biz = 7, voice = null, chatter = 0, lite = 0, host = null, raf = 0, last = 0, dead = false, seen = true, slow = 0, count = 0, ratio = 2, ptr = { x: 0, y: 0, at: 0 }, queue = [], acc = 0;
+  let mood = "idle", act = null, actT = 0, T = 0, moodT = 0, blink = 2, blinking = 0, biz = 7, voice = null, chatter = 0, lite = 0, host = null, raf = 0, last = 0, dead = false, seen = true, slow = 0, count = 0, ratio = 2, ptr = { x: 0, y: 0, at: 0 }, queue = [], acc = 0, lazy = false;   /* lazy: a slow machine sees him move less often, but never loses him */
   const A = new Vector3(), B = new Vector3(), C = new Vector3();
   function targets(dt) {
     const a = { ...REST, lite }; a.gx = st.gx; a.gy = st.gy; MOODS[mood](moodT, a, st);
@@ -207,12 +207,13 @@ export function createJonny({ calm = false, on = () => {} } = {}) {
   function loop(n) {
     raf = 0; if (dead || !host || !seen || document.hidden) return; const gap = max(0, n - last); last = n; acc += gap;
     /* standing about, 30 pictures a second is plenty and saves the battery; performing gets every frame */
-    const busy = act || mood !== "idle" || pose.lite > .3 || T - ptr.at < 1.5; if (busy || acc >= 30) { step(min(.12, acc / 1000)); draw(); acc = 0; }
-    if (gap < 500 && ++count > 30) { slow = slow * .95 + gap * .05; if (count > 120 && slow > 40 && !window.__sbForceGL) { count = 0; slow = 0; if (ratio > 1) { ratio = 1; size(); } else { dead = true; canvas.remove(); on("gone"); return; } } }
+    const busy = act || mood !== "idle" || pose.lite > .3 || T - ptr.at < 1.5; if (lazy ? acc >= (busy ? 66 : 400) : busy || acc >= 30) { step(min(.12, acc / 1000)); draw(); acc = 0; }
+    if (gap < 500 && ++count > 30) { slow = slow * .95 + gap * .05; if (!lazy && count > 120 && slow > 40 && !window.__sbForceGL) { count = 0; slow = 0; if (ratio > 1) { ratio = 1; size(); } else lazy = true; } }
     raf = requestAnimationFrame(loop);
   }
   const wake = () => { if (!raf && !dead && host && seen && !document.hidden && !calm) { last = performance.now(); raf = requestAnimationFrame(loop); } };
-  function play(name) { if (!ACTS[name]) return; act = name; actT = 0; st.hit = false; on("act:" + name); if (name === "enter") { pose.x = 4.6; vel.x = 0; } wake(); }
+  const settle = () => { if (calm && host && !dead) { for (let i = 0; i < 60; i++) step(.03); draw(); } };       /* motion off: he changes pose, without moving */
+  function play(name) { if (calm || !ACTS[name]) return; act = name; actT = 0; st.hit = false; on("act:" + name); if (name === "enter") { pose.x = 4.6; vel.x = 0; } wake(); }
   const ro = new ResizeObserver(size), io = new IntersectionObserver(e => { seen = e[e.length - 1].isIntersecting; wake(); });
   document.addEventListener("visibilitychange", wake);
   addEventListener("pointermove", e => { if (!host || e.pointerType === "touch") return; const b = host.getBoundingClientRect(), dx = e.clientX - (b.left + b.width / 2), dy = (b.top + b.height * .45) - e.clientY, d = hypot(dx, dy) || 1, k = min(1, d / 240); ptr = { x: dx / d * k, y: dy / d * k, at: T }; }, { passive: true });
@@ -223,9 +224,9 @@ export function createJonny({ calm = false, on = () => {} } = {}) {
     canvas, acts: Object.keys(ACTS),
     mount(el) { if (dead) return false; if (host === el && canvas.isConnected) return true; ro.disconnect(); io.disconnect(); host = el; seen = true; el.append(canvas); ro.observe(el); io.observe(el); size(); wake(); return true; },
     resize: size, get host() { return host; },
-    mood(m) { m = MOODS[m] ? m : "idle"; if (m !== mood) { mood = m; moodT = 0; wake(); } },
+    mood(m) { m = MOODS[m] ? m : "idle"; if (m !== mood) { mood = m; moodT = 0; settle(); wake(); } },
     play(name, ...then) { queue = then; play(name); },
-    light(v) { lite = v; wake(); },
+    light(v) { lite = v; settle(); wake(); },
     /* t: SB_THEME.three, or null for Classic lacquer. Themes put him in satin: soft light, no hard shine. */
     theme(t) {
       const s = !!t, m = t && new Color(t.metal); gold.color.set(s ? t.metal : 0xf0b942); gold.roughness = s ? .4 : .2; lip.color.set(s ? t.metal : 0xf6c95a); if (s) { lip.color.lerp(new Color(t.warm), .3); lip.emissive.copy(m).multiplyScalar(.28); } else lip.emissive.set(0x7a5210);

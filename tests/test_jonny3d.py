@@ -17,7 +17,7 @@ def test_every_mood_and_act_the_studio_asks_for_exists():
 def test_one_figure_only_and_the_drawing_stays_for_machines_that_cannot():
     assert JS.count("createJonny(") == 1                                    # browsers allow only a few 3D pictures on a page
     alive = JS[JS.index("async function jonAlive"):JS.index("function jonHeard")]
-    assert "calmNow()" in alive and "JON.fig = false" in alive              # Motion: Still, reduced motion, no 3D
+    assert "calm: calmNow()" in alive and 'pictureOf("jonny")' in alive        # standing still, or a picture: never the flat drawing
     assert "jonSvg(false)" in JS and ".has-3d > .jon-svg" in CSS
 
 

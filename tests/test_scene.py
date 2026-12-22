@@ -21,11 +21,23 @@ def test_the_scene_clock_never_runs_backwards():
     assert "Math.max(0, n - last)" in (ROOT / "ui3d" / "scene.js").read_text(encoding="utf-8")
 
 
-def test_everything_moving_can_be_switched_off_and_the_drawn_bridge_stays():
-    assert "prefers-reduced-motion" in LOGIN and "sb-motion" in LOGIN and "span-art" in LOGIN
-    for part in ("async function bridgeIn", "async function turnTo"):
-        assert "calmNow()" in JS[JS.index(part):][:400]
-    assert "calmNow()" in BOOK and "body.calm .book" in CSS and "body.calm .main .credits" in CSS
+def test_everything_moving_can_be_switched_off_but_nobody_is_left_with_a_flat_page():
+    """2.3.3 (Tim, 22 Dec: "None of the 3d worked on my laptop everything is 2d"): Windows' animation setting, or graphics acceleration
+    being off, swapped the whole Studio for flat drawings and never said so. Now it stands still in 3D, or shows a picture of the 3D, says why,
+    and offers motion in one click."""
+    theme = (UI / "theme.js").read_text(encoding="utf-8")
+    assert 'calm = pref === "still" || pref === "auto" && os' in theme                                   # the person's own choice wins
+    assert "SB_MOTION.calm" in LOGIN and "span-art" in LOGIN and "calmNow()" in BOOK
+    for part in ("async function bridgeIn", "async function jonAlive", "async function turnTo"):
+        assert "calmNow()" in JS[JS.index(part):][:420], part
+    assert "calmNow() ||" not in JS[JS.index("async function bridgeIn"):][:200] and "body.calm .book" not in CSS
+    assert "prefers-reduced-motion" not in CSS                                                          # one switch, html.calm
+    for f in ("scene.js", "jonny.js"):
+        assert "failIfMajorPerformanceCaveat" not in (ROOT / "ui3d" / f).read_text(encoding="utf-8")
+    assert "Turn on motion" in JS and "graphics acceleration" in JS
+    for t in re.findall(r'^  \["(\w+)", "', theme, re.M):
+        for what in ("bridge", "gate", "jonny"):
+            assert (UI / "brand" / "still" / f"{what}-{t}.webp").stat().st_size > 3000, (what, t)
 
 
 def test_the_script_holds_every_tool_as_a_real_link():
@@ -48,7 +60,8 @@ def test_a_turning_page_keeps_its_margins_and_covers_the_page_below():
 def test_the_book_never_restyles_the_tool_pages():
     # 2.0.0 went out with `.wide`, `.stack` and `.pg` for the book: names the tool pages and Settings already used, so their panels
     # collapsed over each other. A name the pages use may only be styled here through something that belongs to 2.0.0.
-    ours = {"hero", "has-gl", "span-art", "gate-page", "gate-stage", "main", "credits", "suite-title", "calm",
+    ours = {"motion-note", "recent-card",   # 2.3.3: ours, and the white theme's satin on the Continue cards
+            "hero", "has-gl", "span-art", "gate-page", "gate-stage", "main", "credits", "suite-title", "calm",
             "jon-dock", "jon-3d", "jon-gl", "jon-line", "has-3d", "ask-stage",
             "ask", "ask-head", "ask-list", "ask-empty", "ask-compose", "ask-size", "msg", "ask-send",
             "theme-btn", "theme-dot", "theme-row", "theme-pop", "theme-grid"}                # 2.1.0: Jonny's own

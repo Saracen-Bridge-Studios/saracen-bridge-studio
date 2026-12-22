@@ -94,15 +94,27 @@ function icon(name, cls) {
 const toolIcon = t => icon(ICONS[t.id] ? t.id : "file");
 
 /* ---------------- the crest in 3D: traced vectors (ui/brand/marks.js), metal in SVG, depth in CSS ---------------- */
-const motionPref = () => { try { return localStorage.getItem("sb-motion") || "full"; } catch (e) { return "full"; } };
-const calmNow = () => matchMedia("(prefers-reduced-motion: reduce)").matches || motionPref() === "still";
+const motionPref = () => SB_MOTION.pref, calmNow = () => SB_MOTION.calm;
 const CALM = calmNow(); document.body.classList.toggle("calm", CALM);
 /* 2.0.0: the 3D bridge. Loaded only when a page shows it, one scene for the whole visit; if this machine can't draw it, the drawn
    bridge stays */
 let GL = null;
+/* no 3D in this browser: a picture of the same scene, in the same theme, with the same handles, so nothing else needs to know */
+function pictureOf(what) {
+  const img = el("img", { class: what === "bridge" ? "gl" : "jon-gl jon-still", alt: "", "aria-hidden": "true" }), src = () => { img.src = `/ui/brand/still/${what}-${SB_THEME.id}.webp?v=${VERSION}`; }, no = () => {}; src();
+  const it = { picture: true, host: null, theme: src, mount(h) { it.host = h; h.prepend(img); return true; }, unmount() { it.host = null; img.remove(); }, scroll: no, play: no, mood: no, light: no, mouth: no, burst: no, resize: no, crossOver: async () => {} }; return it;
+}
+/* say why it isn't moving, and put the fix one click away. Closed once, it stays closed. */
+function motionNote() {
+  const box = el("div"); let shut = false; try { shut = localStorage.getItem("sb-motion-note") === "closed"; } catch (e) { /* ask again next time */ }
+  const close = el("button", { type: "button", class: "btn sm quiet", onclick: () => { try { localStorage.setItem("sb-motion-note", "closed"); } catch (e) { /* only for now */ } box.remove(); } }, "Leave it");
+  box.fill = () => { if (shut) return; const off = GL && GL.picture; if (!off && !(calmNow() && motionPref() === "auto")) return;
+    put(box, el("div", { class: "motion-note" }, el("span", {}, off ? "This is a picture of the 3D bridge: graphics acceleration is off in this browser. In Edge or Chrome, open Settings, search for “graphics acceleration”, turn it on and restart the browser."
+      : "The bridge and Jonny are standing still because animations are turned off on this computer."), off ? null : el("button", { type: "button", class: "btn sm", onclick: () => { try { localStorage.setItem("sb-motion", "full"); } catch (e) { return toast("bad", "Couldn't keep that", "This browser isn't saving settings."); } location.reload(); } }, "Turn on motion"), close)); };
+  return box;
+}
 async function bridgeIn(host, shot) {
-  if (calmNow() || GL === false) return null;
-  try { if (!GL) { const m = await import(`/ui/scene3d.js?v=${VERSION}`); GL = GL || m.createScene({ shot }); } } catch (e) { GL = false; return null; }
+  try { if (!GL) { const m = await import(`/ui/scene3d.js?v=${VERSION}`); GL = GL || m.createScene({ shot, calm: calmNow() }); } } catch (e) { GL = GL || pictureOf("bridge"); }
   if (!host.isConnected) return null;
   GL.theme(SB_THEME.three); host.classList.add("has-gl"); GL.mount(host, shot); return GL;
 }
@@ -302,11 +314,10 @@ const JON = { dock: null, bubble: null, moodTimer: null, blinkTimer: null, fig: 
 /* 2.1.0: Jonny in 3D (ui3d/jonny.js). One figure, moved between the corner and his chat; the drawing stays for small icons, for
    Motion: Still, and for a machine that can't draw him. */
 async function jonAlive() {
-  if (calmNow() || JON.fig === false) return;
-  try { const m = await import(`/ui/scene3d.js?v=${VERSION}`); if (!JON.fig) { JON.fig = m.createJonny({ on: jonHeard }); JON.fig.theme(SB_THEME.three); } } catch (e) { JON.fig = false; return; }
-  jonPlace("enter"); jonPremiere();
+  try { const m = await import(`/ui/scene3d.js?v=${VERSION}`); if (!JON.fig) { JON.fig = m.createJonny({ on: jonHeard, calm: calmNow() }); JON.fig.theme(SB_THEME.three); } } catch (e) { JON.fig = JON.fig || pictureOf("jonny"); }
+  jonPlace("enter"); if (!calmNow() && !JON.fig.picture) jonPremiere();
 }
-function jonHeard(what) { if (JON.cue) JON.cue(what); if (what === "gone") { JON.fig = false; document.querySelectorAll(".has-3d").forEach(n => n.classList.remove("has-3d")); document.body.classList.remove("jon-3d"); } }
+function jonHeard(what) { if (JON.cue) JON.cue(what); if (what === "gone") { const h = JON.fig && JON.fig.host; JON.fig = pictureOf("jonny"); if (h) JON.fig.mount(h); } }
 function jonPlace(...acts) {
   if (!JON.fig) return; const to = ASK.open && ASK.node ? ASK.node.box.querySelector(".ask-stage") : JON.dock; if (!to) return;
   if (JON.fig.host && JON.fig.host !== to) JON.fig.host.classList.remove("has-3d");
@@ -369,8 +380,8 @@ function jonDock() {
     }, { passive: true });
     jonBlink();
     dock.addEventListener("pointerenter", () => { if (JON.fig && Date.now() - (JON.waved || 0) > 9000) { JON.waved = Date.now(); JON.fig.play("wave"); } });
-    setTimeout(jonAlive, 900);
   }
+  setTimeout(jonAlive, calmNow() ? 0 : 900);
   JON.dock = dock;
   return dock;
 }
@@ -1035,7 +1046,7 @@ async function home() {
       el("div", { class: "hero-foot" },
         el("a", { href: "#/library" }, total ? `${plural(total, "item")} in your Library` : "Your Library is empty"),
         el("a", { href: "#/settings" }, el("span", { class: "dot " + (aiOn ? "ok" : "warn") }), aiOn ? `AI writing is on${engine || !cloudOn ? "" : `, through ${AI.cloud.name}`}` : "AI writing is off. Set it up")));
-  put(app(), hero,
+  const note = motionNote(); put(app(), hero, note,
     workStrip(),
     recent.length ? [el("div", { class: "section-title" }, "Continue"),
       el("div", { class: "continue" }, recent.slice(0, 4).map(recentCard))] : null,
@@ -1045,7 +1056,7 @@ async function home() {
       const tools = CAT.tools.filter(t => t.menu !== false && t.group === g);
       return tools.length ? el("section", { class: "dept" }, el("h2", {}, g), el("div", { class: "dept-tools" }, tools.map(credit))) : null;
     })));
-  bridgeIn(hero, "home").then(g => { if (!g) return; const m = document.querySelector(".main"), on = () => { if (!hero.isConnected) { m.removeEventListener("scroll", on); return; } g.scroll(m.scrollTop / 620); }; m.addEventListener("scroll", on, { passive: true }); });
+  bridgeIn(hero, "home").then(g => { note.fill(); if (!g) return; const m = document.querySelector(".main"), on = () => { if (!hero.isConnected) { m.removeEventListener("scroll", on); return; } g.scroll(m.scrollTop / 620); }; m.addEventListener("scroll", on, { passive: true }); });
 }
 function credit(t) {
   return el("a", { class: "credit", href: `#/tool/${t.id}` }, el("span", { class: "ic" }, toolIcon(t)),
@@ -3803,9 +3814,8 @@ function displayCard() {
     put(now, pref === "auto" ? `Showing at ${Math.round(z * 100)}% for this window.` : `Pinned at ${Math.round(z * 100)}%.`);
   };
   draw();
-  const forced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const motion = el("div", { style: "margin-top:18px" }, el("b", {}, "Motion"), el("p", { class: "muted small", style: "margin:4px 0 10px" }, forced ? "This computer is set to reduce motion, so the Studio stays still." : "The 3D bridge, the turning script and page turns. Still shows the same pages without them."),
-    el("div", { class: "tabs sizes", role: "group", "aria-label": "Motion", style: "margin:0" }, [["full", "Full"], ["still", "Still"]].map(([v, l]) => el("button", { type: "button", disabled: forced, "aria-pressed": String((forced ? "still" : motionPref()) === v), onclick: () => {
+  const motion = el("div", { style: "margin-top:18px" }, el("b", {}, "Motion"), el("p", { class: "muted small", style: "margin:4px 0 10px" }, "The 3D bridge, Jonny, the turning script and page turns. " + (SB_MOTION.os ? "Animations are turned off on this computer; Full turns them on here only." : "Still shows the same pages without them.")),
+    el("div", { class: "tabs sizes", role: "group", "aria-label": "Motion", style: "margin:0" }, [["full", "Full"], ["still", "Still"]].map(([v, l]) => el("button", { type: "button", "aria-pressed": String((calmNow() ? "still" : "full") === v), onclick: () => {
       try { localStorage.setItem("sb-motion", v); } catch (e) { return toast("bad", "Couldn't keep that", "This browser isn't saving settings."); } location.reload(); } }, l))));
   return el("div", { class: "card side-card", style: "margin-top:20px" }, el("h2", {}, icon("eye"), "Display"),
     el("p", { class: "muted small", style: "margin-top:-4px" }, "Text and layout scale together, as one, so letters keep their shape on any screen. Auto sizes the Studio to the window."),

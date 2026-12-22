@@ -505,7 +505,7 @@ ul.plain.ok li svg.i { color: var(--ok); } ul.plain.ai li svg.i { color: var(--p
   .toasts { right: 16px; left: 16px; bottom: 16px; width: auto; }
 }
 
-@media (prefers-reduced-motion: reduce) {
+html.calm {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
   .aurora i { animation: none; }
   .tile, .btn, .tile .go { transition: background-color .15s ease, border-color .15s ease, color .15s ease !important; transform: none !important; }
@@ -578,7 +578,7 @@ table:has(td input, td select) td:first-child, table:has(td input, td select) th
 .btn.primary:active { transform: translateY(0); transition: transform 34ms, box-shadow 34ms;
   box-shadow: 0 1px 0 rgba(255, 248, 220, .5) inset, 0 0 0 #9a6a14, 0 1px 0 #6c4b0f, 0 4px 10px -6px color-mix(in srgb, var(--gold) 50%, transparent), 0 0 0 1px rgba(110, 76, 15, .6); }
 .btn.primary:disabled { transform: none; }
-@media (prefers-reduced-motion: reduce) {
+html.calm {
   .sb3d-stage { animation: none; } .boot .sb3d { animation: none; } .tile .glyph, .tile .t, .tile .d { transform: none; }
 }
 
@@ -683,7 +683,7 @@ body.asking .ask-trigger { box-shadow: 0 0 0 3px color-mix(in srgb, var(--gold-4
   .ask-trigger { padding: 0 4px; }
   .ask { top: auto; left: 0; right: 0; bottom: 0; width: 100%; height: calc(88vh / var(--uiz)); border-radius: 20px 20px 0 0; transform: translateY(calc(100% + 24px)); }
 }
-@media (prefers-reduced-motion: reduce) { .ask-trigger { animation: none; } }
+html.calm { .ask-trigger { animation: none; } }
 
 /* ---------------- Jon ---------------- */
 .jon { --px: 0px; --py: 0px; display: inline-block; line-height: 0; }
@@ -750,7 +750,7 @@ body.asking .jon-dock { opacity: 0; transform: translateX(30px) scale(.8); point
   .jon-bubble { right: 16px; bottom: 84px; }
   .toasts { bottom: 84px; }
 }
-@media (prefers-reduced-motion: reduce) {
+html.calm {
   .jon .j-fig, .jon-dock .j-fig, .jon-hero .j-fig { animation: none !important; }
   .jon.talk .j-clap, .jon.wave .j-arm-r { animation: none !important; }
 }
@@ -822,7 +822,7 @@ details.lb-more textarea { width: 100%; border-radius: 10px; border: 1px solid v
 .src-link { margin-left: 6px; color: var(--gold-400); text-decoration: none; border-bottom: 1px solid var(--gold-line); }
 .src-link:hover { color: var(--gold-200); }
 @media (max-width: 860px) { .profile-cols { grid-template-columns: 1fr; gap: 0; } .profile-head h2 { font-size: 26px; } }
-@media (prefers-reduced-motion: reduce) { .finder-list, .profile { animation: none; } }
+html.calm { .finder-list, .profile { animation: none; } }
 .attach { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
 .attach select { min-width: 220px; }
 .ladder { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; max-width: 360px; }
@@ -918,7 +918,7 @@ nav a[aria-current="page"]::before { display: none; }
   .chip[aria-pressed=true]:hover { color: var(--gold-tab-ink); }
 }
 .tabs button:active, .chip:active, .compute button:active { transform: scale(.97); }
-@media (prefers-reduced-motion: reduce) {
+html.calm {
   .tabs button[aria-pressed=true]::after, .compute button[aria-pressed=true]::after, nav a[aria-current="page"]::after,
   .chip[aria-pressed=true]::after, .ask-share[aria-pressed=true]::after { animation: none; display: none; } }
 /* a tool page opens straight on its title; the category is in the breadcrumb (Tim, 13 Oct) */
@@ -933,7 +933,7 @@ main#app > h1:first-child { margin-top: 4px; }
 .privacy.on .lamp { background: var(--ok); box-shadow: 0 0 0 2px rgba(130, 202, 160, .16), 0 0 10px rgba(130, 202, 160, .65); animation: breathe 2.4s ease-in-out infinite; }
 .privacy.off { color: rgba(241, 235, 224, .2); }
 .privacy.off .lamp { background: var(--bad); box-shadow: 0 0 0 2px rgba(232, 134, 134, .16), 0 0 10px rgba(232, 134, 134, .6); }
-@media (prefers-reduced-motion: reduce) { .privacy.on .lamp { animation: none; } }
+html.calm { .privacy.on .lamp { animation: none; } }
 /* ---------- Brand Integration shortlist (Tim, 13 Oct: click a brand, it highlights and is added; many at once) ---------- */
 .shortlist { padding: 16px 18px; border-radius: var(--r); background: var(--ink-1); border: 1px solid var(--line-2); margin-top: 18px; }
 .sl-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
@@ -971,7 +971,7 @@ td.evidence { min-width: 320px; white-space: normal; }
 @keyframes dl-flow { to { transform: translateX(100%); } }
 .dl-nums { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font: 500 11.5px var(--mono); color: var(--fg-3); }
 .compute-sub .dl-bar { height: 4px; margin-top: 6px; }
-@media (prefers-reduced-motion: reduce) { .dl-track.live i::after, .dl-bar.live i::after { animation: none; } }
+html.calm { .dl-track.live i::after, .dl-bar.live i::after { animation: none; } }
 
 /* ---------------- multi-tick dropdown (festival strategy, 1.1.3) ---------------- */
 .ms-wrap { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-start; }
@@ -1303,7 +1303,7 @@ main#app { padding-bottom: 110px; }
   .jon-dock { width: 54px; height: 48px; right: 10px; bottom: 10px; }
   .gate { align-self: start; width: 100%; padding: 8px 24px 40px; } .gate .crest { width: 120px; margin-bottom: 26px; }
 }
-@media (prefers-reduced-motion: reduce) { .gate-stage .span-art { animation: none; } }
+html.calm { .gate-stage .span-art { animation: none; } }
 
 /* 1.5.1: Report a bug, on every page's top bar, and the reports themselves */
 .bug-btn { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 11px; border-radius: 9px; border: 1px solid var(--line-2); background: transparent; color: var(--fg-3);
@@ -1391,7 +1391,7 @@ canvas.gl { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2
 .rev button[aria-pressed=true] { background: var(--c); color: #1c150c; font-weight: 600; } @media (hover: hover) { .rev button:not([aria-pressed=true]):hover { color: var(--fg); } }
 .turn { width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--line-2); border-radius: 50%; background: transparent; color: var(--fg); cursor: pointer; } .turn:disabled { opacity: .3; cursor: default; }
 @media (hover: hover) { .turn:not(:disabled):hover { border-color: var(--gold-400); color: var(--gold-200); } }
-.main .credits { display: none; } body.calm .main .credits, body.calm .suite-title { display: block; } body.calm .book, .suite-title { display: none; }
+.main .credits, .suite-title { display: none; }
 @media (max-width: 1080px) { .book { display: none; } .main .credits, .suite-title { display: block; } }
 @media (max-width: 1240px) { .bkpg { font-size: 13.5px; } .bkpg p.act { font-size: 14.5px; } .bkpg .slug { font-size: 17px; } .bkpg .sc { margin-bottom: 5px; padding: 5px 14px; } .bkpg .sc b { font-size: 14.5px; } }
 
@@ -1473,3 +1473,17 @@ html[data-theme] .boot { background: radial-gradient(60% 60% at 50% 45%, var(--p
 
 /* 2.3.2: the drawn bridge (motion off, or no 3D) takes the theme's metal: the drawing is the stencil, the colour comes through it */
 html[data-theme] .span-art { background: none; } html[data-theme] .span-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--gold), var(--gold-200) 50%, var(--gold)); -webkit-mask: url("brand/span.svg") center bottom / 100% auto no-repeat; mask: url("brand/span.svg") center bottom / 100% auto no-repeat; }
+
+/* ================================================================ 2.3.3 (Tim, 22 Dec 2026: "None of the 3d worked on my laptop everything is 2d and flat
+   ... I wanted like a satin or matte black"). html.calm is set by theme.js: the computer's own reduce-motion setting, unless the person chose Full
+   here. A browser with no graphics acceleration gets a picture of the real 3D bridge and Jonny, never the flat drawing. */
+.hero > img.gl, .gate-stage > img.gl { position: absolute; z-index: -2; object-fit: cover; pointer-events: none; }
+.hero > img.gl { right: 0; bottom: 0; width: 100%; height: 100%; } .gate-stage > img.gl { inset: 0; width: 100%; height: 100%; }
+.jon-gl.jon-still { inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.motion-note { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin: 16px 0 0; color: var(--fg-2); font-size: 13.5px; } .motion-note > span { flex: 1 1 320px; }
+/* satin black: light rolls off the top edge of each panel and dies away down it; the page itself stays matte */
+html[data-theme="white"] { --panel: #131315; --ink-3: #131315; --window: #161618; --gold-metal: linear-gradient(180deg, #ffffff 0%, #eef2f6 55%, #d7dde4 100%); }
+html[data-theme="white"] .main { background: radial-gradient(1100px 560px at 62% -12%, #17181b, transparent 70%), var(--page); } html[data-theme="white"] .side { background: linear-gradient(90deg, #0a0a0b, #060607); }
+html[data-theme="white"] :is(.card, .recent-card, .theme-pop) { background: linear-gradient(180deg, #212226 0%, #17181a 26%, #101012 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .11), 0 18px 40px -26px #000; }
+html[data-theme="white"] .ask { background: linear-gradient(180deg, #232428 0%, #18191b 30%, #111113 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .14), 0 0 0 1px var(--line-2), 0 34px 80px -18px #000; }
+html[data-theme="white"] .btn:not(.primary):not(.quiet) { background: linear-gradient(180deg, #26272b, #1a1b1d); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .09); }
