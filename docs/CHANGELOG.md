@@ -4,6 +4,11 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 2.4.2 (22 Dec 2026), Bach at the gate
+Tim, 22 Dec: "the muic sucks i weanted more magical maybe something like a cello and a calssical piece".
+- Changed: the music on the sign-in page is now the Prelude from Bach's Cello Suite No. 1 in G (BWV 1007, about 1720). A solo cello with a distant harp plays at the gate and goes round; as the gate opens, strings, harp and drums join it and it comes home as you reach the bridge. A wrong password drops the music back instead of buzzing.
+- The notes are Bach's and free to use. The cello is worked out by our own program (scripts/build_music.py), so no recording is used and nothing needs a licence. If Sound was left on, it starts with your first click or key, because browsers allow nothing earlier. (S-178)
+
 ## 2.4.1 (22 Dec 2026), actors first in Casting Director
 Tim, 22 Dec: "under casting director you only have directors listed where did actgors go or is my version old".
 - Fixed: the Director card stood above every part, so the actors were far down the page, and a script with no lead or supporting part showed no actors at all. Casting Director now has two tabs, Actors (first) and Directors.

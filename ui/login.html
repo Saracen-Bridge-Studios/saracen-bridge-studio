@@ -73,16 +73,18 @@
     /* sound, only if asked for */
     let snd = null, AC = window.AudioContext || window.webkitAudioContext, want = store("sb-sound") === "on"; const label = () => { $("snd").textContent = want ? "Sound on" : "Sound off"; $("snd").setAttribute("aria-pressed", String(want)); };
     const tune = async () => { if (!want || !AC) return null; if (!snd) { const { lotSound } = await import("/ui/lot-sound.js"); const ctx = new AC(); snd = Object.assign(lotSound(ctx), { ctx }); } if (snd.ctx.state === "suspended") await snd.ctx.resume(); return snd; };
-    if (AC && !calm) { $("snd").hidden = false; label(); $("snd").addEventListener("click", async () => { want = !want; store("sb-sound", want ? "on" : "off"); label(); if (want) (await tune()).arrive(); else if (snd) { snd.ctx.close(); snd = null; } }); }
+    if (AC && !calm) { $("snd").hidden = false; label(); $("snd").addEventListener("click", async () => { want = !want; store("sb-sound", want ? "on" : "off"); label(); if (want) tune().then(s => s && s.arrive()).catch(() => {}); else if (snd) { snd.ctx.close(); snd = null; } });
+      /* a browser lets a page play nothing until it is touched: if sound was left on, it starts with the first click or key */
+      if (want) { fetch("/ui/music/gate.m4a").catch(() => {}); for (const w of ["pointerdown", "keydown"]) addEventListener(w, () => { if (want && !body.classList.contains("admitted")) tune().then(s => s && s.arrive()).catch(() => {}); }, { once: true }); } }
 
     window.gateNo = () => { body.classList.remove("refused"); void body.offsetWidth; body.classList.add("refused"); lot.deny(); lot.say("Check your pass"); if (jon) jon.mood("concern"); clearTimeout(back); back = setTimeout(settle, 5200); if (want) tune().then(s => s && s.no()).catch(() => {}); };
     window.openGate = async who => {
       const first = String(who.name || "").trim().split(/\s+/)[0]; settle(); lot.say(first ? `Welcome, ${first}` : "Welcome back"); try { sessionStorage.setItem("sb-intro", "1"); } catch (e) { /* storage is off */ }
       if (calm) return; const ms = been ? 3900 : 7000; store("sb-gate", today); let s = null; if (want) s = await Promise.race([tune().catch(() => null), new Promise(r => setTimeout(r, 400))]);
       if (jon) { await new Promise(r => { clap = r; jon.play("snap"); setTimeout(r, 900); }); clap = null; }
-      if (s) s.ride(ms / 7000); body.classList.add("admitted"); $("skip").hidden = false; $("skip").focus({ preventScroll: true });
+      if (s) s.ride(been); body.classList.add("admitted"); $("skip").hidden = false; $("skip").focus({ preventScroll: true });
       const skip = () => lot.skip(); $("skip").addEventListener("click", skip); stage.addEventListener("pointerdown", skip); addEventListener("keydown", e => { if (e.key === "Escape") skip(); });
-      await lot.enter({ ms, near: () => body.classList.add("arrived") });
+      await lot.enter({ ms, near: () => { body.classList.add("arrived"); if (s) s.fade(); } });
     };
   } catch (e) { picture(); }
   document.addEventListener("webglcontextlost", () => picture(), true);
