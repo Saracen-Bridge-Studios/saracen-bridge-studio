@@ -4,6 +4,10 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 2.3.1 (22 Dec 2026), white is the default
+Tim, 22 Dec: "Make number three the default".
+- Changed: everyone starts on Matte black & fluorescent white, now first in the list. Anyone who picks another theme keeps it. The loading screen matches the theme. (S-173)
+
 ## 2.3.0 (21 Dec 2026), themes
 Tim, 21 Dec: "Could we have a small selector that says theme somewhere and have these as options and I think we do one a straight up matte black and clean fluorescent white".
 - New: a Theme button in the top bar of every page, and the same list in Settings > Display. It changes as you click. Seven matte and satin themes: Matte black & champagne, Matte black & fluorescent white, Graphite & platinum, Aubergine & gold, Midnight blue & brass, Bottle green & old gold, Oxblood & champagne. Classic gold & purple is the look as it was, and is what everyone sees until they choose.

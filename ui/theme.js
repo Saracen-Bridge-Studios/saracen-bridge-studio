@@ -2,9 +2,9 @@
    The colours themselves are in studio.css (html[data-theme=...]); this keeps the list, the choice, and what the 3D bridge and Jonny wear. */
 window.SB_THEME = (() => {
   const list = [
+  ["white", "Matte black & fluorescent white", "#050505", "#111112", "#fafdff", "#c4ccd4"],
   ["classic", "Classic gold & purple", "#0e0e0e", "#0e0e0e", "#f2c04d", "#6b3fb4"],
   ["noir", "Matte black & champagne", "#0a0a0a", "#171615", "#dac08c", "#a998bd"],
-  ["white", "Matte black & fluorescent white", "#050505", "#111112", "#fafdff", "#c4ccd4"],
   ["graphite", "Graphite & platinum", "#101113", "#1c1e21", "#d6d9dd", "#aeb6c4"],
   ["aubergine", "Aubergine & gold", "#0f0a14", "#1e1527", "#dfc083", "#c0a2e0"],
   ["midnight", "Midnight blue & brass", "#080c13", "#121a27", "#d8b980", "#8fabd1"],
@@ -22,7 +22,8 @@ window.SB_THEME = (() => {
     oxblood: { metal: "#cfa677", warm: "#ffe0bd", far: "#b0444a", sky: [.1, .012, .016], glow: [.4, .15, .06], body: "#241214", cloth: "#8a2f35", satin: 1 },
   };
   const known = id => list.some(t => t.id === id);
-  let now = "classic"; try { const v = localStorage.getItem("sb-theme"); if (known(v)) now = v; } catch (e) { /* storage is off: Classic */ }
+  let now = "white";   /* Tim, 22 Dec 2026: "Make number three the default" */
+  try { const v = localStorage.getItem("sb-theme"); if (known(v)) now = v; } catch (e) { /* storage is off: the default */ }
   const wear = () => { const h = document.documentElement; if (now === "classic") h.removeAttribute("data-theme"); else h.dataset.theme = now; const m = document.querySelector("meta[name=theme-color]"); if (m) m.content = list.find(t => t.id === now).page; };
   wear();
   return { list, get id() { return now; }, get three() { return three[now] || null; },

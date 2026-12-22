@@ -1467,3 +1467,6 @@ html[data-theme="graphite"] { --fg: #f3f4f6; --fg-2: #bdc1c7; --fg-3: #989da5; -
 .theme-row[aria-checked=true] { color: var(--gold-tab-ink); background: var(--gold-tab); } @media (hover: hover) { .theme-row:not([aria-checked=true]):hover { background: rgba(255, 255, 255, .05); color: var(--fg); } }
 .theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px; }
 @media (max-width: 1180px) { .theme-btn { width: 36px; height: 36px; padding: 0; justify-content: center; } .theme-btn span:not(.theme-dot) { display: none; } }
+
+/* 2.3.1: the loading screen wears the theme too */
+html[data-theme] .boot { background: radial-gradient(60% 60% at 50% 45%, var(--panel) 0%, var(--ink-0) 70%); }

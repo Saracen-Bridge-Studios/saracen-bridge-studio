@@ -22,9 +22,9 @@ def contrast(a, b):
 
 
 def test_seven_new_themes_and_the_look_he_had():
-    assert IDS[0] == "classic" and len(IDS) == 8 and "white" in IDS and all(BLOCKS.values())
+    assert IDS[0] == "white" and "classic" in IDS and len(IDS) == 8 and all(BLOCKS.values())
     three = THEME[THEME.index("const three"):]
-    assert all(re.search(rf"^    {i}: \{{", three, re.M) for i in IDS[1:])        # the bridge and Jonny change with it
+    assert all(re.search(rf"^    {i}: \{{", three, re.M) for i in IDS if i != "classic")        # the bridge and Jonny change with it
 
 
 def test_the_selector_says_theme_and_is_on_every_page_and_in_settings():
@@ -55,3 +55,10 @@ def test_words_can_be_read_in_every_theme():
 def test_no_rule_fixes_the_gold_by_number():
     rules = re.sub(r"/\*.*?\*/", "", CSS, flags=re.S)
     assert not re.findall(r"rgba\((?:242, 192, 77|219, 165, 52|157, 111, 226|239, 198, 95),", rules)
+
+
+def test_white_is_what_everyone_sees_until_they_choose():
+    # Tim, 22 Dec: "Make number three the default"
+    assert 'let now = "white";' in THEME and "if (known(v)) now = v" in THEME
+    boot = re.search(r'html\[data-theme\] \.boot \{([^}]*)\}', CSS).group(1)
+    assert "var(--ink-0)" in boot                                              # the loading screen is the first thing they see
