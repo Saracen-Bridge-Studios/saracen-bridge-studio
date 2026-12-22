@@ -1470,3 +1470,6 @@ html[data-theme="graphite"] { --fg: #f3f4f6; --fg-2: #bdc1c7; --fg-3: #989da5; -
 
 /* 2.3.1: the loading screen wears the theme too */
 html[data-theme] .boot { background: radial-gradient(60% 60% at 50% 45%, var(--panel) 0%, var(--ink-0) 70%); }
+
+/* 2.3.2: the drawn bridge (motion off, or no 3D) takes the theme's metal: the drawing is the stencil, the colour comes through it */
+html[data-theme] .span-art { background: none; } html[data-theme] .span-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--gold), var(--gold-200) 50%, var(--gold)); -webkit-mask: url("brand/span.svg") center bottom / 100% auto no-repeat; mask: url("brand/span.svg") center bottom / 100% auto no-repeat; }

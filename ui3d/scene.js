@@ -44,7 +44,7 @@ const waterShader = {
 
 function paperTexture() {
   const c = document.createElement("canvas"); c.width = 256; c.height = 332; const g = c.getContext("2d");
-  g.fillStyle = "#f3ead8"; g.fillRect(0, 0, 256, 332); g.fillStyle = "#3a3026";
+  g.fillStyle = "#ffffff"; g.fillRect(0, 0, 256, 332); g.fillStyle = "#3a3026";
   let y = 34; const rows = [[24, 120], 0, [24, 200], [24, 176], 0, [98, 60], [64, 128], [64, 110], 0, [98, 44], [64, 120], 0, [24, 204], [24, 190], [24, 90], 0, [24, 130], 0, [24, 196], [24, 150], 0, [98, 56], [64, 126], [64, 92]];
   for (const r of rows) { if (r) g.fillRect(r[0], y, r[1], 3.4); y += 11.6; }
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
@@ -91,7 +91,7 @@ export function createScene({ shot = "home", calm = false } = {}) {
   const paper = paperTexture();
   const N = calm ? 9 : 16, sheet = new PlaneGeometry(1.7, 2.2, 8, 1);
   { const p = sheet.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin((p.getX(i) / 1.7 + .5) * Math.PI) * .22); sheet.computeVertexNormals(); }
-  const pages = new InstancedMesh(sheet, new MeshStandardMaterial({ map: paper, emissiveMap: paper, side: DoubleSide, roughness: .85, metalness: 0, emissive: 0xfff0d2, emissiveIntensity: .5, envMapIntensity: .7 }), N);
+  const pages = new InstancedMesh(sheet, new MeshStandardMaterial({ color: 0xf3ead8, map: paper, emissiveMap: paper, side: DoubleSide, roughness: .85, metalness: 0, emissive: 0xf3dcb2, emissiveIntensity: .5, envMapIntensity: .7 }), N);
   pages.frustumCulled = false; scene.add(pages);
   const seeds = Array.from({ length: N }, (_, i) => ({ o: i / N, z: ((i * 7919) % 100) / 100 * 4.4 - 2.2, h: 2 + ((i * 6151) % 100) / 100 * 5.2, r: ((i * 3571) % 100) / 100 * 6.28, s: .75 + ((i * 2203) % 100) / 100 * .5 }));
   const sparks = new InstancedMesh(new SphereGeometry(.16, 8, 6), sparkMat, 10); sparks.frustumCulled = false; scene.add(sparks);
@@ -168,6 +168,7 @@ export function createScene({ shot = "home", calm = false } = {}) {
     theme(t) {
       const w = t && new Color(t.warm), tint = (m, r, g, b, k) => t ? m.color.copy(w).multiplyScalar(k) : m.color.setRGB(r, g, b);
       gold.color.set(t ? t.metal : 0xe0a83e); gold.roughness = t ? .36 : .27; tint(lit, 1.9, 1.25, .5, 1.5); tint(lampMat, 3.2, 2.2, 1, 2.6); tint(sparkMat, 5, 3.6, 1.6, 4); dust.material.color.set(t ? t.warm : 0xffd9a0);
+      pages.material.color.set(t && t.paper || 0xf3ead8); pages.material.emissive.set(t && t.paper || 0xf3dcb2);
       sky.material.uniforms.ca.value.set(...(t ? t.sky : [.055, .012, .17])); sky.material.uniforms.cb.value.set(...(t ? t.glow : [.42, .17, .035]));
       const n = w && w.clone().lerp(new Color(t.metal), .35); water.material.uniforms.wash.value.set(...(t ? [n.r, n.g, n.b] : [.95, .85, .5]));
       lamps3.forEach(([m, c, k], i) => m.color.set(t ? (i < 2 ? t.warm : t.far) : c).multiplyScalar(k)); relight(); if (!raf && host) { step(0); draw(); }

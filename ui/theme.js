@@ -14,8 +14,8 @@ window.SB_THEME = (() => {
   /* metal: the bridge and his trim; warm: the lamps; far: light behind; sky and glow: over the water; body and cloth: his slate and bow tie */
   const three = {
     noir: { metal: "#cda768", warm: "#ffe6bd", far: "#6a5a86", sky: [.03, .02, .05], glow: [.3, .17, .07], body: "#17131c", cloth: "#4b3270", satin: 1 },
-    white: { metal: "#dfe5ea", warm: "#f2f8ff", far: "#c9dcf2", sky: [.03, .035, .042], glow: [.34, .38, .43], body: "#0d0d0f", cloth: "#f2f5f8", satin: 1 },
-    graphite: { metal: "#b4bac2", warm: "#eef2f8", far: "#8794a8", sky: [.03, .036, .05], glow: [.2, .22, .26], body: "#1b1d21", cloth: "#7f8894", satin: 1 },
+    white: { metal: "#dfe5ea", warm: "#f2f8ff", far: "#c9dcf2", sky: [.03, .035, .042], glow: [.34, .38, .43], body: "#0d0d0f", cloth: "#f2f5f8", paper: "#eef3f7", satin: 1 },
+    graphite: { metal: "#b4bac2", warm: "#eef2f8", far: "#8794a8", sky: [.03, .036, .05], glow: [.2, .22, .26], body: "#1b1d21", cloth: "#7f8894", paper: "#e6e9ed", satin: 1 },
     aubergine: { metal: "#cfa65f", warm: "#ffe0a8", far: "#8a52dc", sky: [.06, .018, .16], glow: [.38, .16, .06], body: "#21142f", cloth: "#6f42ad", satin: 1 },
     midnight: { metal: "#c49a57", warm: "#ffe0ac", far: "#3f74c8", sky: [.01, .04, .13], glow: [.38, .19, .05], body: "#111c2e", cloth: "#2f5b99", satin: 1 },
     bottle: { metal: "#b99c57", warm: "#ffe9b4", far: "#3c9a72", sky: [.008, .06, .038], glow: [.32, .2, .05], body: "#10211a", cloth: "#2c7354", satin: 1 },

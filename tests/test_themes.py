@@ -62,3 +62,11 @@ def test_white_is_what_everyone_sees_until_they_choose():
     assert 'let now = "white";' in THEME and "if (known(v)) now = v" in THEME
     boot = re.search(r'html\[data-theme\] \.boot \{([^}]*)\}', CSS).group(1)
     assert "var(--ink-0)" in boot                                              # the loading screen is the first thing they see
+
+
+def test_the_whole_bridge_follows_the_theme():
+    # Tim, 22 Dec: "Did you change the animation color on the bridge for the themes?" The pages and the drawn bridge hadn't.
+    scene = (ROOT / "ui3d/scene.js").read_text(encoding="utf-8"); theme = scene[scene.index("    theme(t) {"):]
+    for part in ("gold", "lit", "lampMat", "sparkMat", "dust", "pages", "sky", "water"):
+        assert re.search(rf"\b{part}\b", theme[:theme.index("still(t")]), part
+    assert 'html[data-theme] .span-art::after' in CSS and 'paper: "#eef3f7"' in THEME

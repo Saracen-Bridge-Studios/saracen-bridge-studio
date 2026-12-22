@@ -4,6 +4,10 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 2.3.2 (22 Dec 2026), white pages on the white bridge
+Tim, 22 Dec: "Did you change the animation color on the bridge for yeh themes?"
+- Changed: in the white and graphite themes the script pages crossing the bridge are clean white; the others keep cream paper. The drawn bridge, shown with motion off or without 3D, now takes each theme's metal too. (S-174)
+
 ## 2.3.1 (22 Dec 2026), white is the default
 Tim, 22 Dec: "Make number three the default".
 - Changed: everyone starts on Matte black & fluorescent white, now first in the list. Anyone who picks another theme keeps it. The loading screen matches the theme. (S-173)
