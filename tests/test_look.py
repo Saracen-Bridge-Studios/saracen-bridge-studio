@@ -25,12 +25,12 @@ def test_quiet_text_and_selected_text_still_read():
             assert (_lum(colour) + .05) / (_lum(back) + .05) >= 4.5, (var, colour, back)
 
 
-def test_the_bridge_is_there_and_both_gate_pages_share_it():
+def test_the_bridge_is_there_and_the_gate_pages_wear_it():
     assert (UI / "brand" / "span.svg").read_text(encoding="utf-8").startswith("<svg")
     assert 'url("brand/span.svg")' in CSS
-    for f in ("login.html", "reset.html"):
-        h = (UI / f).read_text(encoding="utf-8")
-        assert 'class="gate-page"' in h and "span-art" in h and "<style>" not in h
+    h, r = ((UI / f).read_text(encoding="utf-8") for f in ("login.html", "reset.html"))
+    assert 'class="gate-page"' in r and "span-art" in r and "<style>" not in r
+    assert 'class="lot-page"' in h and "<style>" not in h      # 2.4.0: sign-in is the studio lot
 
 
 def test_every_tool_is_listed_by_department():

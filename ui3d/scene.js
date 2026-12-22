@@ -1,6 +1,6 @@
 /* The bridge in real 3D (2.0.0). Tim, 21 Dec 2026: "can we bring 3d, or book like animation to this site ... make this look like its
    from the future". Built into ui/scene3d.js by scripts/build_scene.sh (three.js, MIT, tree-shaken, no internet at run time).
-   One scene, shown on sign-in and on Home. It is decoration: every word and button is ordinary page content on top of it, and
+   Shown on Home; the sign-in page has its own scene, the lot (lot.js). It is decoration: every word and button is ordinary page content on top of it, and
    the drawn bridge (ui/brand/span.svg) stays underneath for machines that can't or shouldn't run it. */
 import {
   ACESFilmicToneMapping, AdditiveBlending, BackSide, BoxGeometry, BufferAttribute, BufferGeometry, CanvasTexture, CatmullRomCurve3, Color, CylinderGeometry,
@@ -13,13 +13,12 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 
-export { createJonny } from "./jonny.js";   /* same three.js, one download */
+export { createLot } from "./lot.js"; export { createJonny } from "./jonny.js";   /* same three.js, one download */
 
 const HALF = 32, RISE = 15.5, WATER = -4.6, RIB = 3.4;
 const arch = x => RISE * (1 - (x / HALF) ** 2);
 /* where the camera stands for each page; `look` is what it faces. Pointer and scroll move it a little from here. */
 const SHOTS = {
-  gate: { pos: [-37, .6, 37], look: [-3, 7.4, 0], fov: 47, shift: 0 },
   home: { pos: [-42, 2.6, 21], look: [-9, 6.4, 0], fov: 41, shift: .235 },
   phone: { pos: [-34, 2.2, 47], look: [-1, 5.4, 0], fov: 50, shift: 0 },
 };
@@ -117,20 +116,14 @@ export function createScene({ shot = "home", calm = false } = {}) {
   const bloom = new UnrealBloomPass(new Vector2(4, 4), .42, .55, .9); composer.addPass(bloom); composer.addPass(new OutputPass());
 
   const pos = new Vector3(), look = new Vector3(), ptr = { x: 0, y: 0, tx: 0, ty: 0 };
-  let host = null, raf = 0, t0 = performance.now(), T = 0, last = 0, scroll = 0, tScroll = 0, fly = null, now = shot, seen = true, dead = false, ratio = 1.5, slow = 0, count = 0, enter = 0;
+  let host = null, raf = 0, t0 = performance.now(), T = 0, last = 0, scroll = 0, tScroll = 0, now = shot, seen = true, dead = false, ratio = 1.5, slow = 0, count = 0, enter = 0;
 
   function place() {
     const narrow = camera.aspect < .95, a = SHOTS[narrow ? "phone" : now] || SHOTS.home, k = 1 - Math.pow(1 - Math.min(1, enter), 3);
     pos.set(...a.pos); look.set(...a.look);
     pos.x += (1 - k) * -7 + ptr.x * 2.2 + Math.sin(T * .11) * .9 + scroll * 24; pos.y += (1 - k) * 4 + ptr.y * -1.1 + Math.sin(T * .17) * .22 + scroll * 7; pos.z += (1 - k) * 9 - scroll * 5;
     look.x += ptr.x * .8 + scroll * 16; camera.fov = a.fov;
-    if (fly) {                                   /* sign-in worked: over the water, onto the deck, across */
-      const p = Math.min(1, (performance.now() - fly.at) / fly.ms), e = p < .5 ? 4 * p ** 3 : 1 - Math.pow(-2 * p + 2, 3) / 2;
-      const path = fly.path || (fly.path = new CatmullRomCurve3([fly.from.clone(), new Vector3(-33, 3.6, 7), new Vector3(-14, 3.1, 0), new Vector3(20, 3.6, 0)]));
-      path.getPoint(e, pos); look.lerpVectors(fly.look, new Vector3(60, 4.4, 0), Math.min(1, e * 1.8)); camera.fov = a.fov + 26 * e;
-      if (p >= 1 && fly.done) { const d = fly.done; fly.done = null; d(); }
-    }
-    pos.y = Math.max(WATER + 1.4, pos.y); camera.position.copy(pos); camera.lookAt(look); if (host && !fly && a.shift) camera.setViewOffset(1000, 1000, -a.shift * 1000, 0, 1000, 1000); else camera.clearViewOffset(); camera.updateProjectionMatrix();
+    pos.y = Math.max(WATER + 1.4, pos.y); camera.position.copy(pos); camera.lookAt(look); if (host && a.shift) camera.setViewOffset(1000, 1000, -a.shift * 1000, 0, 1000, 1000); else camera.clearViewOffset(); camera.updateProjectionMatrix();
   }
   function step(dt) {
     T += dt; enter += dt / 2.4; ptr.x += (ptr.tx - ptr.x) * Math.min(1, dt * 2.4); ptr.y += (ptr.ty - ptr.y) * Math.min(1, dt * 2.4); scroll += (tScroll - scroll) * Math.min(1, dt * 5);
@@ -149,7 +142,7 @@ export function createScene({ shot = "home", calm = false } = {}) {
     raf = 0; if (dead || !host || !seen || document.hidden) return;
     const gap = Math.max(0, n - last), dt = Math.min(.05, gap / 1000); last = n;   /* a frame's clock can start before ours */ step(dt); draw();
     /* a machine that can't keep up gets fewer pixels, then no glow, then a still picture: never a stuttering page. It only steps down. */
-    if (gap < 500 && ++count > 20) { slow = slow * .95 + gap * .05; if (count > 80 && slow > 30 && !fly && !window.__sbForceGL) { count = 0; slow = 0; if (ratio > 1) { ratio = 1; size(); } else if (bloom.enabled) { bloom.enabled = false; ratio = .75; size(); } else { dead = true; return; } } }
+    if (gap < 500 && ++count > 20) { slow = slow * .95 + gap * .05; if (count > 80 && slow > 30 && !window.__sbForceGL) { count = 0; slow = 0; if (ratio > 1) { ratio = 1; size(); } else if (bloom.enabled) { bloom.enabled = false; ratio = .75; size(); } else { dead = true; return; } } }
     raf = requestAnimationFrame(loop);
   }
   const wake = () => { if (!raf && !dead && host && seen && !document.hidden && !calm) { last = performance.now(); raf = requestAnimationFrame(loop); } };
@@ -160,10 +153,9 @@ export function createScene({ shot = "home", calm = false } = {}) {
 
   return {
     canvas,
-    mount(el, name) { if (dead && !canvas.isConnected && renderer.getContext().isContextLost()) return; ro.disconnect(); io.disconnect(); host = el; now = name || now; tScroll = scroll = 0; seen = true; fly = null; enter = calm ? 1 : enter; el.prepend(canvas); ro.observe(el); io.observe(el); size(); if (calm) { step(3); draw(); } wake(); },
+    mount(el, name) { if (dead && !canvas.isConnected && renderer.getContext().isContextLost()) return; ro.disconnect(); io.disconnect(); host = el; now = name || now; tScroll = scroll = 0; seen = true; enter = calm ? 1 : enter; el.prepend(canvas); ro.observe(el); io.observe(el); size(); if (calm) { step(3); draw(); } wake(); },
     unmount() { ro.disconnect(); io.disconnect(); host = null; canvas.remove(); if (raf) cancelAnimationFrame(raf); raf = 0; },
     scroll(v) { tScroll = Math.max(0, Math.min(1, v)); },
-    crossOver(ms = 1500) { return new Promise(res => { if (calm || dead || !host) return res(); fly = { at: performance.now(), ms, from: camera.position.clone(), look: look.clone(), done: res }; wake(); setTimeout(res, ms + 700); }); },
     /* t: SB_THEME.three, or null for Classic */
     theme(t) {
       const w = t && new Color(t.warm), tint = (m, r, g, b, k) => t ? m.color.copy(w).multiplyScalar(k) : m.color.setRGB(r, g, b);

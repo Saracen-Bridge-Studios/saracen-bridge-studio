@@ -102,7 +102,7 @@ let GL = null;
 /* no 3D in this browser: a picture of the same scene, in the same theme, with the same handles, so nothing else needs to know */
 function pictureOf(what) {
   const img = el("img", { class: what === "bridge" ? "gl" : "jon-gl jon-still", alt: "", "aria-hidden": "true" }), src = () => { img.src = `/ui/brand/still/${what}-${SB_THEME.id}.webp?v=${VERSION}`; }, no = () => {}; src();
-  const it = { picture: true, host: null, theme: src, mount(h) { it.host = h; h.prepend(img); return true; }, unmount() { it.host = null; img.remove(); }, scroll: no, play: no, mood: no, light: no, mouth: no, burst: no, resize: no, crossOver: async () => {} }; return it;
+  const it = { picture: true, host: null, theme: src, mount(h) { it.host = h; h.prepend(img); return true; }, unmount() { it.host = null; img.remove(); }, scroll: no, play: no, mood: no, light: no, mouth: no, burst: no, resize: no }; return it;
 }
 /* say why it isn't moving, and put the fix one click away. Closed once, it stays closed. */
 function motionNote() {

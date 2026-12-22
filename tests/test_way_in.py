@@ -1,0 +1,57 @@
+"""2.4.0 (Tim, 22 Dec 2026: "I want the log in page to make you feel like your logging into a virtual studio ... Think Disney land"). The lot is
+decoration around an ordinary form: these keep it that way."""
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+LOGIN = (ROOT / "ui" / "login.html").read_text(encoding="utf-8")
+LOT = (ROOT / "ui3d" / "lot.js").read_text(encoding="utf-8")
+SOUND = (ROOT / "ui" / "lot-sound.js").read_text(encoding="utf-8")
+CSS = (ROOT / "ui" / "studio.css").read_text(encoding="utf-8")
+
+
+def test_the_form_is_there_before_any_of_the_show():
+    form = LOGIN.index('<form id="f"')
+    assert form < LOGIN.index('type="module"') and 'autocomplete="username"' in LOGIN and 'autocomplete="current-password"' in LOGIN
+    plain = LOGIN[LOGIN.index("<script>\n  const f"):LOGIN.index('<script type="module">')]
+    assert 'fetch("/api/web/login"' in plain and 'location.replace("/")' in plain and "import" not in plain
+
+
+def test_the_public_page_says_nothing_private():
+    # Tim, 9 Dec: "This should not be listed on our public sign in area." Nobody is named until the server has let them in
+    assert "reset" not in LOGIN.lower() and "@" not in re.sub(r"<script.*?</script>", "", LOGIN, flags=re.S)
+    assert LOGIN.index("lot.say(first") > LOGIN.index("window.openGate = async who")
+
+
+def test_the_ride_can_be_skipped_and_is_short_the_second_time():
+    assert 'id="skip"' in LOGIN and '"Escape"' in LOGIN and "been ? 3900 : 7000" in LOGIN and "if (calm) return;" in LOGIN
+    assert "if (pace > 110) ms = Math.min(ms, 2600)" in LOT
+
+
+def test_sound_is_off_until_asked_for_and_made_here():
+    assert 'store("sb-sound") === "on"' in LOGIN and "http" not in SOUND and "fetch(" not in SOUND and "decodeAudioData" not in SOUND
+
+
+def test_a_wrong_password_is_said_in_words_as_well_as_lights():
+    assert "msg.textContent = e.message" in LOGIN and 'role="alert"' in LOGIN and "window.gateNo" in LOGIN
+
+
+def test_a_hidden_button_is_really_hidden():
+    # .btn sets display, which beats the hidden attribute: Skip showed before there was anything to skip
+    assert ".lot-tools [hidden] { display: none; }" in CSS
+
+
+def test_the_pass_is_stamped_before_it_leaves():
+    # it was a transition, and the entrance animation above it meant the browser skipped it: the pass vanished unstamped
+    assert ".admitted .pass { animation: pass-out .95s cubic-bezier(.6, -.18, .8, .4) .75s both; }" in CSS
+
+
+def test_the_picture_is_never_stretched():
+    # setViewOffset takes its shape from the numbers it is given: 1000 by 1000 squeezed the gate on every screen
+    assert "setViewOffset(1000" not in LOT and LOT.count("setViewOffset(asp * 1000, 1000") == 2
+
+
+def test_the_stages_are_the_studio_s_own_parts():
+    names = re.search(r"const STAGES = (\[\[.*?\]\]);", LOT).group(1)
+    for n in ("Development", "Production", "Sales & Marketing", "Finance", "Creative"):
+        assert n in names

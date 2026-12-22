@@ -4,6 +4,14 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 2.4.0 (22 Dec 2026), the way in
+Tim, 22 Dec: "I want the log in page to make you feel like your logging into a virtual studio. Surprise me with creativity ... The log in page is your entrance it should feel like an experience. Think Disney land".
+- New: signing in is arriving at the studio lot at night, in 3D. The lights come on from the far bridge towards you, the gate stands under the bridge's own arch, and the real bridge is framed in the gate at the end of the boulevard.
+- New: the form is a studio pass on a lanyard, with Jonny on the gate. Sign in and he claps the slate, the pass is stamped, the gate lamp goes from red to green, your first name goes up on the marquee, the gate opens, and you ride past Stages 1 to 6 to the bridge under fireworks. A wrong password says so in words, and on the marquee.
+- New: one searchlight follows the pointer, and clicking the sky sets off a firework. The marquee greets you by the time of day.
+- New: Sound, off until switched on: an original arrival tune, the gate and the fireworks, all made in the browser.
+- The full ride is about 8 seconds, once a day; after that about 5. Skip or Esc ends it. Motion off signs in straight away; no 3D shows a picture of the lot; it wears all eight themes. (S-176)
+
 ## 2.3.3 (22 Dec 2026), 3D on every computer, and a satin black
 Tim, 22 Dec, on his laptop: "None of the 3d worked on my laptop everything is 2d and flat ... I wanted like a satin or matte black".
 - Fixed: a computer with Windows' animations turned off, or a browser with graphics acceleration off, got flat drawings instead of the 3D and was never told. Now animations-off shows the real 3D bridge, script and Jonny standing still; no graphics acceleration shows a picture of them; and Home says why, with "Turn on motion" where one click fixes it.

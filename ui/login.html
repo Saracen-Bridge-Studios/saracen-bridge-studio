@@ -12,46 +12,80 @@
 <script src="/ui/theme.js"></script>
 <link rel="stylesheet" href="/ui/studio.css">
 </head>
-<body class="gate-page">
-<div class="gate-stage" aria-hidden="true"><div class="span-art"></div><p>From script to greenlight.</p></div>
-<main class="gate">
-  <img class="crest" src="/ui/logo.png" alt="Saracen Bridge">
-  <div class="gate-form">
+<body class="lot-page">
+<div class="lot" aria-hidden="true"></div>
+<p class="lot-line">From script to greenlight.</p>
+<main class="pass" id="pass">
+  <div class="pass-hang">
+  <div class="lanyard" aria-hidden="true"></div>
+  <div class="pass-jon" id="jon" aria-hidden="true"></div>
+  <div class="pass-card">
+    <div class="pass-foil" aria-hidden="true"></div>
+    <img class="crest" src="/ui/logo.png" alt="Saracen Bridge">
     <h1>Sign in</h1>
-    <p class="lede">Your tools, budgets and Library.</p>
+    <p class="lede">Show your pass and we'll open the gate.</p>
     <form id="f" autocomplete="on">
       <label class="f">Email<input id="email" type="text" inputmode="email" autocomplete="username" required autofocus></label>
       <label class="f">Password<span style="display:flex;gap:6px;align-items:center"><input id="password" type="password" autocomplete="current-password" required style="flex:1 1 auto;min-width:0"><button type="button" class="btn sm quiet" id="pwshow" aria-label="Show password">Show</button></span></label>
       <div class="msg" id="msg" role="alert"></div>
-      <button class="btn primary" type="submit">Sign in</button>
+      <button class="btn primary" type="submit" id="go">Sign in</button>
     </form>
+    <div class="foot"><span class="lamp" aria-hidden="true"></span>Secure connection to your company's own server</div>
+    <div class="stamp" aria-hidden="true">Admitted</div>
   </div>
-  <div class="foot"><span class="lamp" aria-hidden="true"></span>Secure connection to your company's own server</div>
+  </div>
 </main>
+<div class="lot-tools"><button type="button" class="btn sm quiet" id="snd" aria-pressed="false" hidden>Sound off</button><button type="button" class="btn sm" id="skip" hidden>Skip</button></div>
 <script>
   const f = document.getElementById("f"), msg = document.getElementById("msg");
   f.addEventListener("submit", async ev => {
     ev.preventDefault();
-    const b = f.querySelector("button"); b.disabled = true; msg.textContent = "";
+    const b = document.getElementById("go"); b.disabled = true; msg.textContent = "";
     try {
       const r = await fetch("/api/web/login", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email: document.getElementById("email").value, password: document.getElementById("password").value }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.detail || "Couldn't sign in.");
-      if (window.crossOver) await window.crossOver();
+      if (window.openGate) await window.openGate(j.user || {}).catch(() => {});
       location.replace("/");
-    } catch (e) { msg.textContent = e.message; b.disabled = false; }
+    } catch (e) { msg.textContent = e.message; b.disabled = false; if (window.gateNo) window.gateNo(); }
   });
 </script>
 <script>document.getElementById("pwshow").addEventListener("click",function(){var i=document.getElementById("password"),v=i.type==="password";i.type=v?"text":"password";this.textContent=v?"Hide":"Show";});</script>
 <script type="module">
-  // 2.0.0: the bridge in 3D; signing in takes you across it. Reduced motion gets it standing still; no 3D gets a picture of it.
-  const stage0 = document.querySelector(".gate-stage"), calm = SB_MOTION.calm;
+  /* 2.4.0: the way in. The page above signs you in with none of this; it adds the studio gate, Jonny on the door, and the ride to the bridge.
+     Motion off: the lot stands still and signing in goes straight through. No 3D in this browser: a picture of the lot. */
+  const $ = id => document.getElementById(id), stage = document.querySelector(".lot"), body = document.body, calm = SB_MOTION.calm, store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
+  const hour = new Date().getHours(), hello = hour >= 23 || hour < 5 ? "Working late" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening", today = new Date().toDateString(), been = store("sb-gate") === today;
+  const picture = () => { if (stage.querySelector("img")) return; const img = new Image(); img.className = "gl"; img.alt = ""; img.src = `/ui/brand/still/gate-${SB_THEME.id}.webp`; stage.prepend(img); if (!$("jon").firstChild) { const j = new Image(); j.className = "jon-gl jon-still"; j.alt = ""; j.src = `/ui/brand/still/jonny-${SB_THEME.id}.webp`; $("jon").append(j); } };
   try {
-    const { createScene } = await import("/ui/scene3d.js"), stage = document.querySelector(".gate-stage"), gl = createScene({ shot: "gate", calm }); gl.theme(window.SB_THEME && SB_THEME.three);
-    stage.classList.add("has-gl"); gl.mount(stage, "gate");
-    if (!calm) window.crossOver = async () => { try { sessionStorage.setItem("sb-intro", "1"); } catch (e) { /* storage is off */ } document.body.classList.add("crossing"); await gl.crossOver(1600); };
-  } catch (e) { const img = new Image(); img.className = "gl"; img.alt = ""; img.onload = () => { stage0.classList.add("has-gl"); stage0.prepend(img); }; img.src = `/ui/brand/still/gate-${SB_THEME.id}.webp`; }
+    const [m] = await Promise.all([import("/ui/scene3d.js"), Promise.race([Promise.all([document.fonts.load('800 60px "Source Serif 4"'), document.fonts.load("700 60px Geist")]), new Promise(r => setTimeout(r, 1500))]).catch(() => {})]);
+    const lot = m.createLot({ calm }); lot.theme(SB_THEME.three); lot.say(hello); if (been) lot.lit(); lot.mount(stage); body.classList.add("lot-on");
+    stage.addEventListener("pointerdown", e => lot.sparkle(e.clientX / innerWidth, e.clientY / innerHeight));      /* touch the sky and see */
+    if (!calm) { const card = $("pass"); addEventListener("pointermove", e => { if (e.pointerType === "touch") return; const x = e.clientX / innerWidth - .5, y = e.clientY / innerHeight - .5; card.style.setProperty("--tx", (x * 7).toFixed(2) + "deg"); card.style.setProperty("--ty", (y * -5).toFixed(2) + "deg"); card.style.setProperty("--foil", (50 + x * 90).toFixed(1) + "%"); }, { passive: true }); }
+
+    /* Jonny is on the gate */
+    let clap = null, jon = null;
+    try { jon = m.createJonny({ calm, on: w => { if (w === "clap" && clap) clap(); } }); jon.theme(SB_THEME.three); jon.mount($("jon")); if (!calm) jon.play("enter", "wave"); } catch (e) { jon = null; }
+    let back = 0; const settle = () => { clearTimeout(back); lot.say(hello); if (jon) jon.mood("idle"); };
+    $("password").addEventListener("focus", () => jon && jon.mood("listen")); $("password").addEventListener("blur", () => jon && jon.mood("idle")); f.addEventListener("input", () => { if (body.classList.contains("refused")) { body.classList.remove("refused"); settle(); } });
+
+    /* sound, only if asked for */
+    let snd = null, AC = window.AudioContext || window.webkitAudioContext, want = store("sb-sound") === "on"; const label = () => { $("snd").textContent = want ? "Sound on" : "Sound off"; $("snd").setAttribute("aria-pressed", String(want)); };
+    const tune = async () => { if (!want || !AC) return null; if (!snd) { const { lotSound } = await import("/ui/lot-sound.js"); const ctx = new AC(); snd = Object.assign(lotSound(ctx), { ctx }); } if (snd.ctx.state === "suspended") await snd.ctx.resume(); return snd; };
+    if (AC && !calm) { $("snd").hidden = false; label(); $("snd").addEventListener("click", async () => { want = !want; store("sb-sound", want ? "on" : "off"); label(); if (want) (await tune()).arrive(); else if (snd) { snd.ctx.close(); snd = null; } }); }
+
+    window.gateNo = () => { body.classList.remove("refused"); void body.offsetWidth; body.classList.add("refused"); lot.deny(); lot.say("Check your pass"); if (jon) jon.mood("concern"); clearTimeout(back); back = setTimeout(settle, 5200); if (want) tune().then(s => s && s.no()).catch(() => {}); };
+    window.openGate = async who => {
+      const first = String(who.name || "").trim().split(/\s+/)[0]; settle(); lot.say(first ? `Welcome, ${first}` : "Welcome back"); try { sessionStorage.setItem("sb-intro", "1"); } catch (e) { /* storage is off */ }
+      if (calm) return; const ms = been ? 3900 : 7000; store("sb-gate", today); let s = null; if (want) s = await Promise.race([tune().catch(() => null), new Promise(r => setTimeout(r, 400))]);
+      if (jon) { await new Promise(r => { clap = r; jon.play("snap"); setTimeout(r, 900); }); clap = null; }
+      if (s) s.ride(ms / 7000); body.classList.add("admitted"); $("skip").hidden = false; $("skip").focus({ preventScroll: true });
+      const skip = () => lot.skip(); $("skip").addEventListener("click", skip); stage.addEventListener("pointerdown", skip); addEventListener("keydown", e => { if (e.key === "Escape") skip(); });
+      await lot.enter({ ms, near: () => body.classList.add("arrived") });
+    };
+  } catch (e) { picture(); }
+  document.addEventListener("webglcontextlost", () => picture(), true);
 </script>
 </body>
 </html>

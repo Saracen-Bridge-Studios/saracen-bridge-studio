@@ -10,7 +10,7 @@ JS, BOOK, CSS, LOGIN = ((UI / f).read_text(encoding="utf-8") for f in ("studio.j
 
 def test_the_built_scene_matches_its_source_and_needs_no_internet():
     built = (UI / "scene3d.js").read_text(encoding="utf-8")
-    sha = hashlib.sha256((ROOT / "ui3d" / "scene.js").read_bytes() + (ROOT / "ui3d" / "jonny.js").read_bytes()).hexdigest()[:16]
+    sha = hashlib.sha256((ROOT / "ui3d" / "scene.js").read_bytes() + (ROOT / "ui3d" / "jonny.js").read_bytes() + (ROOT / "ui3d" / "lot.js").read_bytes()).hexdigest()[:16]
     assert f"({sha})" in built[:300], "ui3d/scene.js changed: run scripts/build_scene.sh"
     assert (UI / "vendor" / "LICENSE-three.txt").exists() and (UI / "fonts" / "LICENSE-CourierPrime.txt").exists()
     assert not re.search(r"""(?:import|from)\s*\(?["']https?:""", built + BOOK)
@@ -27,12 +27,12 @@ def test_everything_moving_can_be_switched_off_but_nobody_is_left_with_a_flat_pa
     and offers motion in one click."""
     theme = (UI / "theme.js").read_text(encoding="utf-8")
     assert 'calm = pref === "still" || pref === "auto" && os' in theme                                   # the person's own choice wins
-    assert "SB_MOTION.calm" in LOGIN and "span-art" in LOGIN and "calmNow()" in BOOK
+    assert "SB_MOTION.calm" in LOGIN and "/ui/brand/still/gate-" in LOGIN and "calmNow()" in BOOK
     for part in ("async function bridgeIn", "async function jonAlive", "async function turnTo"):
         assert "calmNow()" in JS[JS.index(part):][:420], part
     assert "calmNow() ||" not in JS[JS.index("async function bridgeIn"):][:200] and "body.calm .book" not in CSS
     assert "prefers-reduced-motion" not in CSS                                                          # one switch, html.calm
-    for f in ("scene.js", "jonny.js"):
+    for f in ("scene.js", "jonny.js", "lot.js"):
         assert "failIfMajorPerformanceCaveat" not in (ROOT / "ui3d" / f).read_text(encoding="utf-8")
     assert "Turn on motion" in JS and "graphics acceleration" in JS
     for t in re.findall(r'^  \["(\w+)", "', theme, re.M):
@@ -46,8 +46,8 @@ def test_the_script_holds_every_tool_as_a_real_link():
 
 def test_sign_in_never_waits_on_the_3d():
     """If the scene can't load, signing in goes straight through; if it stalls, the flight has a time limit."""
-    assert "if (window.crossOver) await window.crossOver();" in LOGIN
-    assert "setTimeout(res, ms + 700)" in (ROOT / "ui3d" / "scene.js").read_text(encoding="utf-8")
+    assert "if (window.openGate) await window.openGate(j.user || {}).catch(() => {});" in LOGIN
+    assert "setTimeout(done, ms + 1500)" in (ROOT / "ui3d" / "lot.js").read_text(encoding="utf-8")
 
 
 def test_a_turning_page_keeps_its_margins_and_covers_the_page_below():
