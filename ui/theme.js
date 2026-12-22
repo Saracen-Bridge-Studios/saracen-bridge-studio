@@ -1,4 +1,4 @@
-/* Motion, decided before anything is drawn. It plays for everyone unless they press "Stop motion" (sign-in page, Home) or pick Still in Settings
+/* Motion, decided before anything is drawn. It plays for everyone unless they press "Animations off" (sign-in page, Home) or pick Still in Settings
    (2.4.3, Tim, 22 Dec 2026: "I want everyone to see the animations by default"). When the computer itself asks for less motion (Windows:
    Animation effects off), `os` is true and the page offers the stop button instead of deciding for them. */
 window.SB_MOTION = (() => {

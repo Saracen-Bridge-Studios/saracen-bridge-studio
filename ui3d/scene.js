@@ -13,7 +13,7 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 
-export { createLot } from "./lot.js"; export { createJonny } from "./jonny.js";   /* same three.js, one download */
+import { paceOf } from "./lot.js"; export { createLot } from "./lot.js"; export { createJonny } from "./jonny.js";   /* same three.js, one download */
 
 const HALF = 32, RISE = 15.5, WATER = -4.6, RIB = 3.4;
 const arch = x => RISE * (1 - (x / HALF) ** 2);
@@ -22,6 +22,8 @@ const SHOTS = {
   home: { pos: [-42, 2.6, 21], look: [-9, 6.4, 0], fov: 41, shift: .235 },
   phone: { pos: [-34, 2.2, 47], look: [-1, 5.4, 0], fov: 50, shift: 0 },
 };
+
+const DECK = new CatmullRomCurve3([[-74, 7.5, 21], [-58, 4.6, 9], [-42, 3.1, 1.6], [-24, 2.9, 0], [-6, 2.9, 0], [12, 3, 0], [27, 3.5, 0], [40, 5.2, 0]].map(p => new Vector3(...p)), false, "centripetal");
 
 const waterShader = {
   name: "Water", uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, time: { value: 0 }, wash: { value: new Vector3(.95, .85, .5) } },
@@ -116,14 +118,17 @@ export function createScene({ shot = "home", calm = false } = {}) {
   const bloom = new UnrealBloomPass(new Vector2(4, 4), .42, .55, .9); composer.addPass(bloom); composer.addPass(new OutputPass());
 
   const pos = new Vector3(), look = new Vector3(), ptr = { x: 0, y: 0, tx: 0, ty: 0 };
-  let host = null, raf = 0, t0 = performance.now(), T = 0, last = 0, scroll = 0, tScroll = 0, now = shot, seen = true, dead = false, ratio = 1.5, slow = 0, count = 0, enter = 0;
+  let host = null, raf = 0, t0 = performance.now(), T = 0, last = 0, scroll = 0, tScroll = 0, fly = null, parked = false, now = shot, seen = true, dead = false, ratio = 1.5, slow = 0, count = 0, enter = 0, level = 0, every = 0, acc = 0;
 
   function place() {
     const narrow = camera.aspect < .95, a = SHOTS[narrow ? "phone" : now] || SHOTS.home, k = 1 - Math.pow(1 - Math.min(1, enter), 3);
     pos.set(...a.pos); look.set(...a.look);
     pos.x += (1 - k) * -7 + ptr.x * 2.2 + Math.sin(T * .11) * .9 + scroll * 24; pos.y += (1 - k) * 4 + ptr.y * -1.1 + Math.sin(T * .17) * .22 + scroll * 7; pos.z += (1 - k) * 9 - scroll * 5;
     look.x += ptr.x * .8 + scroll * 16; camera.fov = a.fov;
-    pos.y = Math.max(WATER + 1.4, pos.y); camera.position.copy(pos); camera.lookAt(look); if (host && a.shift) camera.setViewOffset(1000, 1000, -a.shift * 1000, 0, 1000, 1000); else camera.clearViewOffset(); camera.updateProjectionMatrix();
+    /* the crossing (back in 2.4.4, Tim: "where did ... the bridge crossing animations go?"): in from the water, onto the deck, under the arches to the far bank */
+    if (fly) { const p = Math.min(1, (performance.now() - fly.at) / fly.ms), e = p * .55 + (p * p * (3 - 2 * p)) * .45; DECK.getPoint(e, pos); DECK.getPoint(Math.min(1, e + .16), look); look.x += 9; look.y += 1.1 + 1.6 * Math.sin(e * Math.PI); camera.fov = (narrow ? 66 : 52) + 14 * Math.sin(p * Math.PI); bloom.strength = .42 - .27 * Math.min(1, Math.sin(p * Math.PI) * 1.6);   /* no surge of light as the arch goes by */
+      if (p >= .86 && fly.near) { fly.near(); fly.near = null; } if (p >= 1 && fly.done) { fly.done(); fly.done = null; } }
+    pos.y = Math.max(WATER + 1.4, pos.y); camera.position.copy(pos); camera.lookAt(look); if (host && !fly && a.shift) camera.setViewOffset(1000, 1000, -a.shift * 1000, 0, 1000, 1000); else camera.clearViewOffset(); camera.updateProjectionMatrix();
   }
   function step(dt) {
     T += dt; enter += dt / 2.4; ptr.x += (ptr.tx - ptr.x) * Math.min(1, dt * 2.4); ptr.y += (ptr.ty - ptr.y) * Math.min(1, dt * 2.4); scroll += (tScroll - scroll) * Math.min(1, dt * 5);
@@ -138,14 +143,18 @@ export function createScene({ shot = "home", calm = false } = {}) {
     if (!host) return; const w = Math.max(2, host.clientWidth), h = Math.max(2, host.clientHeight), r = Math.min(window.devicePixelRatio || 1, ratio);
     renderer.setPixelRatio(r); renderer.setSize(w, h, false); composer.setPixelRatio(r); composer.setSize(w, h); bloom.setSize(w * r / 2, h * r / 2); camera.aspect = w / h; place(); if (!raf) draw();
   }
+  /* a machine that can't keep up gets fewer pixels, then no glow, then fewer pictures a second with room left for the page in between.
+     It never stops (2.4.4). It only steps down, and it is remembered for a day. */
+  const memo = paceOf("home"), lower = l => { level = l; if (l >= 1) ratio = 1; if (l >= 2) { bloom.enabled = false; ratio = .75; } if (l >= 3) { ratio = .6; every = Math.max(100, every); } }; if (memo.was) lower(Math.min(3, memo.was));
   function loop(n) {
-    raf = 0; if (dead || !host || !seen || document.hidden) return;
-    const gap = Math.max(0, n - last), dt = Math.min(.05, gap / 1000); last = n;   /* a frame's clock can start before ours */ step(dt); draw();
-    /* a machine that can't keep up gets fewer pixels, then no glow, then a still picture: never a stuttering page. It only steps down. */
-    if (gap < 500 && ++count > 20) { slow = slow * .95 + gap * .05; if (count > 80 && slow > 30 && !window.__sbForceGL) { count = 0; slow = 0; if (ratio > 1) { ratio = 1; size(); } else if (bloom.enabled) { bloom.enabled = false; ratio = .75; size(); } else { dead = true; return; } } }
+    raf = 0; if (parked || dead || !host || !seen || document.hidden) return;
+    const gap = Math.max(0, n - last); last = n;   /* a frame's clock can start before ours */
+    if (every && !fly) { acc += gap; if (acc >= every) { const t = performance.now(); step(Math.min(.12, acc / 1000)); draw(); acc = 0; every = Math.min(900, Math.max(100, every * .7 + (performance.now() - t) * 3 * .3)); } raf = requestAnimationFrame(loop); return; }
+    step(Math.min(.05, gap / 1000)); draw();
+    if (gap < 500 && ++count > 20) { slow = slow * .95 + gap * .05; if (count > 80 && slow > 36 && !fly && !window.__sbForceGL) { const slow0 = slow; count = 0; slow = 0; if (level === 2) every = slow0 * 3; lower(level + 1); size(); if (level > 1) memo.keep(level); } }
     raf = requestAnimationFrame(loop);
   }
-  const wake = () => { if (!raf && !dead && host && seen && !document.hidden && !calm) { last = performance.now(); raf = requestAnimationFrame(loop); } };
+  const wake = () => { if (!raf && !parked && !dead && host && seen && !document.hidden && !calm) { last = performance.now(); raf = requestAnimationFrame(loop); } };
   const ro = new ResizeObserver(size), io = new IntersectionObserver(e => { seen = e[e.length - 1].isIntersecting; wake(); });
   document.addEventListener("visibilitychange", wake);
   addEventListener("pointermove", e => { if (e.pointerType === "touch") return; ptr.tx = e.clientX / innerWidth * 2 - 1; ptr.ty = e.clientY / innerHeight * 2 - 1; }, { passive: true });
@@ -155,6 +164,10 @@ export function createScene({ shot = "home", calm = false } = {}) {
     canvas,
     mount(el, name) { if (dead && !canvas.isConnected && renderer.getContext().isContextLost()) return; ro.disconnect(); io.disconnect(); host = el; now = name || now; tScroll = scroll = 0; seen = true; enter = calm ? 1 : enter; el.prepend(canvas); ro.observe(el); io.observe(el); size(); if (calm) { step(3); draw(); } wake(); },
     unmount() { ro.disconnect(); io.disconnect(); host = null; canvas.remove(); if (raf) cancelAnimationFrame(raf); raf = 0; },
+    /* sign-in worked: across the bridge. Settles on time whatever happens; near() is called just before the end */
+    /* made ready ahead of time and drawn once, then left alone, so building it never lands in the middle of the ride */
+    park(el) { parked = true; this.mount(el, "home"); step(0); draw(); },
+    crossOver(ms = 4400, near = null) { return new Promise(res => { if (calm || dead || !host) return res(); parked = false; enter = 1; fly = { at: performance.now(), ms, near, done: res }; wake(); setTimeout(res, ms + 900); }); },
     scroll(v) { tScroll = Math.max(0, Math.min(1, v)); },
     /* t: SB_THEME.three, or null for Classic */
     theme(t) {

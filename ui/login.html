@@ -24,7 +24,7 @@
     <img class="crest" src="/ui/logo.png" alt="Saracen Bridge">
     <h1>Sign in</h1>
     <p class="lede">Show your pass and we'll open the gate.</p>
-    <div class="pass-still" id="still" hidden><span>Motion is stopped in this browser, so the gate is standing still.</span><button type="button" class="btn sm" id="play">Play the entrance</button></div>
+    <div class="pass-still" id="still" hidden><span>Animations are off in this browser, so the gate is standing still.</span><button type="button" class="btn sm" id="play">Play the entrance</button></div>
     <form id="f" autocomplete="on">
       <label class="f">Email<input id="email" type="text" inputmode="email" autocomplete="username" required autofocus></label>
       <label class="f">Password<span style="display:flex;gap:6px;align-items:center"><input id="password" type="password" autocomplete="current-password" required style="flex:1 1 auto;min-width:0"><button type="button" class="btn sm quiet" id="pwshow" aria-label="Show password">Show</button></span></label>
@@ -36,7 +36,7 @@
   </div>
   </div>
 </main>
-<div class="lot-tools"><a id="cred" class="lot-credit" href="/ui/music/CREDITS.txt" target="_blank" rel="noopener" hidden>Bach, Cello Suite No. 1. Philip Milman, CC BY 3.0</a><button type="button" class="btn sm quiet" id="rest" hidden>Stop motion</button><button type="button" class="btn sm quiet" id="snd" aria-pressed="false" hidden>Sound off</button><button type="button" class="btn sm" id="skip" hidden>Skip</button></div>
+<div class="lot-tools"><a id="cred" class="lot-credit" href="/ui/music/CREDITS.txt" target="_blank" rel="noopener" hidden>Bach, Cello Suite No. 1. Philip Milman, CC BY 3.0</a><button type="button" class="btn sm quiet" id="rest" hidden>Animations off</button><button type="button" class="btn sm quiet" id="snd" hidden>Mute</button><button type="button" class="btn sm" id="skip" hidden>Skip</button></div>
 <script>
   const f = document.getElementById("f"), msg = document.getElementById("msg");
   f.addEventListener("submit", async ev => {
@@ -65,7 +65,7 @@
     stage.addEventListener("pointerdown", e => lot.sparkle(e.clientX / innerWidth, e.clientY / innerHeight));      /* touch the sky and see */
     if (!calm) { const card = $("pass"); addEventListener("pointermove", e => { if (e.pointerType === "touch") return; const x = e.clientX / innerWidth - .5, y = e.clientY / innerHeight - .5; card.style.setProperty("--tx", (x * 7).toFixed(2) + "deg"); card.style.setProperty("--ty", (y * -5).toFixed(2) + "deg"); card.style.setProperty("--foil", (50 + x * 90).toFixed(1) + "%"); }, { passive: true }); }
 
-    /* 2.4.3: the show plays for everyone; "Stop motion" holds it still in this browser, and the pass then offers it back. Settings has the same choice.
+    /* 2.4.3: the show plays for everyone; "Animations off" holds it still in this browser, and the pass then offers it back. Settings has the same choice.
        The page starts again to do it, so the email typed so far is carried over; the password never is. */
     const motion = v => { store("sb-motion", v); if (store("sb-motion") !== v) return false; try { sessionStorage.setItem("sb-email", $("email").value); if (v === "full") localStorage.removeItem("sb-gate"); } catch (e) { /* storage is off */ } location.reload(); return true; };
     try { const e = sessionStorage.getItem("sb-email"); sessionStorage.removeItem("sb-email"); if (e && !$("email").value) { $("email").value = e; $("password").focus(); } } catch (e) { /* storage is off */ }
@@ -78,21 +78,26 @@
     let back = 0; const settle = () => { clearTimeout(back); lot.say(hello); if (jon) jon.mood("idle"); };
     $("password").addEventListener("focus", () => jon && jon.mood("listen")); $("password").addEventListener("blur", () => jon && jon.mood("idle")); f.addEventListener("input", () => { if (body.classList.contains("refused")) { body.classList.remove("refused"); settle(); } });
 
-    /* sound, only if asked for */
-    let snd = null, AC = window.AudioContext || window.webkitAudioContext, want = store("sb-sound") === "on"; const label = () => { $("snd").textContent = want ? "Sound on" : "Sound off"; $("snd").setAttribute("aria-pressed", String(want)); $("cred").hidden = !want; };
-    const tune = async () => { if (!want || !AC) return null; if (!snd) { const { lotSound } = await import("/ui/lot-sound.js"); const ctx = new AC(); snd = Object.assign(lotSound(ctx), { ctx }); } if (snd.ctx.state === "suspended") await snd.ctx.resume(); return snd; };
-    if (AC && !calm) { $("snd").hidden = false; label(); import("/ui/lot-sound.js").catch(() => {}); $("snd").addEventListener("click", async () => { want = !want; store("sb-sound", want ? "on" : "off"); label(); if (want) tune().then(s => s && s.arrive()).catch(() => {}); else if (snd) { snd.stop(); snd.ctx.close(); snd = null; } });
-      /* a browser lets a page play nothing until it is touched: if sound was left on, it starts with the first click or key */
-      if (want) { for (const w of ["pointerdown", "keydown"]) addEventListener(w, () => { if (want && !body.classList.contains("admitted")) tune().then(s => s && s.arrive()).catch(() => {}); }, { once: true }); } }
+    /* sound: on for everyone unless they mute it (2.4.4), and remembered */
+    let snd = null, AC = window.AudioContext || window.webkitAudioContext, want = store("sb-sound") !== "off"; const label = () => { $("snd").textContent = want ? "Mute" : "Play music"; $("cred").hidden = !want; };
+    let made = null; const tune = async () => { if (!want || !AC) return null; await (made = made || import("/ui/lot-sound.js").then(({ lotSound }) => { const ctx = new AC(); snd = Object.assign(lotSound(ctx), { ctx }); }).catch(e => { made = null; throw e; })); if (!want || !snd) return null; if (snd.ctx.state === "suspended") await snd.ctx.resume(); return snd; };
+    if (AC && !calm) { $("snd").hidden = false; label(); import("/ui/lot-sound.js").catch(() => {}); $("snd").addEventListener("click", async () => { want = !want; store("sb-sound", want ? "on" : "off"); label(); if (want) tune().then(s => s && s.arrive()).catch(() => {}); else if (snd) { snd.stop(); snd.ctx.close(); snd = made = null; } });
+      /* a browser lets a page play nothing until it is touched: it starts with the first click or key, unless that click is Mute */
+      if (want) { for (const w of ["pointerdown", "keydown"]) addEventListener(w, ev => { if (ev.target !== $("snd") && want && !body.classList.contains("admitted")) tune().then(s => s && s.arrive()).catch(() => {}); }, { once: true }); } }
+
+    /* the bridge itself, built and drawn once behind the gate, so the ride runs straight onto it */
+    const box = document.createElement("div"); box.className = "lot-span"; let span = null; if (!calm) try { stage.append(box); span = m.createScene({ calm }); span.theme(SB_THEME.three); span.park(box); } catch (e) { span = null; }
+    const over = near => { if (!span) { near(); return Promise.resolve(); } const p = span.crossOver(4400, near); requestAnimationFrame(() => box.classList.add("on")); setTimeout(() => lot.hold(), 900); return p; };
 
     window.gateNo = () => { body.classList.remove("refused"); void body.offsetWidth; body.classList.add("refused"); lot.deny(); lot.say("Check your pass"); if (jon) jon.mood("concern"); clearTimeout(back); back = setTimeout(settle, 5200); if (want) tune().then(s => s && s.no()).catch(() => {}); };
     window.openGate = async who => {
       const first = String(who.name || "").trim().split(/\s+/)[0]; settle(); lot.say(first ? `Welcome, ${first}` : "Welcome back"); try { sessionStorage.setItem("sb-intro", "1"); } catch (e) { /* storage is off */ }
-      if (calm) return; const ms = been ? 3900 : 7000; store("sb-gate", today); let s = null; if (want) s = await Promise.race([tune().catch(() => null), new Promise(r => setTimeout(r, 400))]);
+      if (calm) return; store("sb-gate", today); try { sessionStorage.setItem("sb-open", "1"); } catch (e) { /* the script stays closed until you scroll to it */ } let s = null; if (want) s = await Promise.race([tune().catch(() => null), new Promise(r => setTimeout(r, 400))]);
       if (jon) { await new Promise(r => { clap = r; jon.play("snap"); setTimeout(r, 900); }); clap = null; }
-      if (s) s.ride(been); body.classList.add("admitted"); $("skip").hidden = false; $("skip").focus({ preventScroll: true });
-      const skip = () => lot.skip(); $("skip").addEventListener("click", skip); stage.addEventListener("pointerdown", skip); addEventListener("keydown", e => { if (e.key === "Escape") skip(); });
-      await lot.enter({ ms, near: () => { body.classList.add("arrived"); if (s) s.fade(); } });
+      if (s) s.ride(); body.classList.add("admitted"); $("skip").hidden = false; $("skip").focus({ preventScroll: true });
+      let gone = false, stop = null; const out = new Promise(r => { stop = r; }), near = () => { body.classList.add("arrived"); if (s) s.fade(1.1); }, skip = () => { gone = true; near(); lot.skip(); setTimeout(stop, 350); }; $("skip").addEventListener("click", skip); stage.addEventListener("pointerdown", skip); addEventListener("keydown", e => { if (e.key === "Escape") skip(); });
+      /* through the gate, down the lot, then over the bridge */
+      await Promise.race([out, new Promise(r => { const go = () => { if (gone) return; gone = true; over(near).catch(near).then(r); }; lot.enter({ near: go }).then(go); })]);
     };
   } catch (e) { picture(); }
   document.addEventListener("webglcontextlost", () => picture(), true);

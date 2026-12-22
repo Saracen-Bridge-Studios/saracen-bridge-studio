@@ -110,7 +110,7 @@ function motionNote() {
   const close = el("button", { type: "button", class: "btn sm quiet", onclick: () => { try { localStorage.setItem("sb-motion-note", "closed"); } catch (e) { /* only for now */ } box.remove(); } }, "Leave it");
   box.fill = () => { if (shut) return; const off = GL && GL.picture; if (!off && !(SB_MOTION.os && motionPref() === "auto")) return;
     put(box, el("div", { class: "motion-note" }, el("span", {}, off ? "This is a picture of the 3D bridge: graphics acceleration is off in this browser. In Edge or Chrome, open Settings, search for “graphics acceleration”, turn it on and restart the browser."
-      : "Animations are off in this computer's settings. The Studio plays its own; you can stop them here."), off ? null : el("button", { type: "button", class: "btn sm", onclick: () => { try { localStorage.setItem("sb-motion", "still"); } catch (e) { return toast("bad", "Couldn't keep that", "This browser isn't saving settings."); } location.reload(); } }, "Stop motion"), close)); };
+      : "Animations are off in this computer's settings. The Studio plays its own; you can turn them off here."), off ? null : el("button", { type: "button", class: "btn sm", onclick: () => { try { localStorage.setItem("sb-motion", "still"); } catch (e) { return toast("bad", "Couldn't keep that", "This browser isn't saving settings."); } location.reload(); } }, "Animations off"), close)); };
   return box;
 }
 async function bridgeIn(host, shot) {
@@ -1057,6 +1057,19 @@ async function home() {
       return tools.length ? el("section", { class: "dept" }, el("h2", {}, g), el("div", { class: "dept-tools" }, tools.map(credit))) : null;
     })));
   bridgeIn(hero, "home").then(g => { note.fill(); if (!g) return; const m = document.querySelector(".main"), on = () => { if (!hero.isConnected) { m.removeEventListener("scroll", on); return; } g.scroll(m.scrollTop / 620); }; m.addEventListener("scroll", on, { passive: true }); });
+  openScript(hero);
+}
+/* 2.4.4 (Tim, 22 Dec: "where did the book opening animation ... go?"): it only played once you had scrolled down to it. After the ride in,
+   Home shows the greeting, then glides down to the script, which opens. Any touch, key or scroll of your own stops it. */
+function openScript(hero) {
+  let due = false; try { due = sessionStorage.getItem("sb-open") === "1"; sessionStorage.removeItem("sb-open"); } catch (e) { /* storage is off */ }
+  const m = document.querySelector(".main"), view = document.querySelector(".book-view"); if (!due || calmNow() || !m || !view || innerWidth <= 820) return;
+  let off = false; const kinds = ["wheel", "pointerdown", "keydown", "touchstart"], stop = () => { off = true; m.style.scrollBehavior = ""; for (const k of kinds) removeEventListener(k, stop, true); }; for (const k of kinds) addEventListener(k, stop, { capture: true, passive: true });
+  setTimeout(() => {
+    if (off || !hero.isConnected || document.querySelector(".scrim") || !view.offsetHeight) return stop();
+    const from = m.scrollTop, r = view.getBoundingClientRect(), b = m.getBoundingClientRect(), z = b.height / m.clientHeight || 1, to = Math.min(m.scrollHeight - m.clientHeight, from + (r.top + r.height / 2 - b.top - b.height / 2) / z), t0 = performance.now(), ms = 1700; m.style.scrollBehavior = "auto";   /* ours is the only easing */
+    const tick = n => { if (off || !hero.isConnected) return stop(); const p = Math.max(0, Math.min(1, (n - t0) / ms)); m.scrollTop = from + (to - from) * p * p * (3 - 2 * p); if (p < 1) requestAnimationFrame(tick); else stop(); }; requestAnimationFrame(tick);
+  }, 2600);
 }
 function credit(t) {
   return el("a", { class: "credit", href: `#/tool/${t.id}` }, el("span", { class: "ic" }, toolIcon(t)),

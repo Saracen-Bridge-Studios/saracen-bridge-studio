@@ -34,7 +34,7 @@ def test_everything_moving_can_be_switched_off_but_nobody_is_left_with_a_flat_pa
     assert "prefers-reduced-motion" not in CSS                                                          # one switch, html.calm
     for f in ("scene.js", "jonny.js", "lot.js"):
         assert "failIfMajorPerformanceCaveat" not in (ROOT / "ui3d" / f).read_text(encoding="utf-8")
-    assert "Stop motion" in JS and "graphics acceleration" in JS
+    assert "Animations off" in JS and "graphics acceleration" in JS
     for t in re.findall(r'^  \["(\w+)", "', theme, re.M):
         for what in ("bridge", "gate", "jonny"):
             assert (UI / "brand" / "still" / f"{what}-{t}.webp").stat().st_size > 3000, (what, t)
@@ -47,7 +47,7 @@ def test_the_script_holds_every_tool_as_a_real_link():
 def test_sign_in_never_waits_on_the_3d():
     """If the scene can't load, signing in goes straight through; if it stalls, the flight has a time limit."""
     assert "if (window.openGate) await window.openGate(j.user || {}).catch(() => {});" in LOGIN
-    assert "setTimeout(done, ms + 1500)" in (ROOT / "ui3d" / "lot.js").read_text(encoding="utf-8")
+    assert "setTimeout(done, ms + 2500)" in (ROOT / "ui3d" / "lot.js").read_text(encoding="utf-8")
 
 
 def test_a_turning_page_keeps_its_margins_and_covers_the_page_below():
@@ -71,3 +71,17 @@ def test_the_book_never_restyles_the_tool_pages():
     first = {m for sel in re.findall(r"([^{}]+)\{", rules) if "@" not in sel for part in sel.split(",") for m in re.findall(r"^\s*\.([A-Za-z][\w-]*)", part)}
     assert first, "no rules found"
     assert not (first & used) - ours, f"these would restyle other pages: {sorted((first & used) - ours)}"
+
+
+def test_a_slower_computer_slows_the_bridge_but_never_freezes_it():
+    """2.4.4 (Tim, 22 Dec: "this is a 5090 laptop"): on a machine that couldn't keep up the Home bridge stopped dead, and every visit started the stutter again."""
+    home, lot = [(ROOT / "ui3d" / f).read_text(encoding="utf-8") for f in ("scene.js", "lot.js")]
+    assert all("webglcontextlost" in home[x.start() - 90:x.start()] for x in re.finditer("dead = true", home[:home.index("  return {")]))      # only a lost graphics card stops it
+    assert 'paceOf("home")' in home and "memo.keep(level)" in home and 'paceOf("lot")' in lot and "memo.keep(level)" in lot
+
+
+def test_the_way_in_crosses_the_bridge_and_opens_the_script():
+    """2.4.4 (Tim, 22 Dec: "where did the book opening animation and the bridge crossing animations go?"): the new gate had replaced the crossing."""
+    home, studio = (ROOT / "ui3d" / "scene.js").read_text(encoding="utf-8"), (UI / "studio.js").read_text(encoding="utf-8")
+    assert "crossOver(ms" in home and "setTimeout(res, ms + 900)" in home and "span.crossOver(4400, near)" in LOGIN and "span.park(box)" in LOGIN and "lot.enter({ near: go })" in LOGIN
+    assert 'setItem("sb-open", "1")' in LOGIN and "openScript(hero);" in studio and '["wheel", "pointerdown", "keydown", "touchstart"]' in studio      # your own hand always wins

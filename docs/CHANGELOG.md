@@ -4,6 +4,16 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 2.4.4 (22 Dec 2026), music on, and kinder to ordinary laptops
+Tim: "Flawless but this is a 5090 laptop", "No music though", "Maybe a little button that says animations off", "where did the book opening animation and the bridge crossing animations go?".
+- Back: the bridge crossing. The studio gate (2.4.0) had replaced it; the ride now goes through the gate, down the lot, onto the deck and across the bridge, and the music's last chord lands over the water. (S-182)
+- New: after the ride in, Home glides down to the script and it opens. Any click, key or scroll stops the glide. (S-182)
+- Changed: the cello plays for everyone, rising quietly from the first click or key (browsers allow no sound before that). "Mute" stays in the corner, also during the ride, and is remembered. (S-180)
+- Changed: "Stop motion" is now called "Animations off". (S-180)
+- Fixed: on a computer that couldn't keep up, the bridge on Home stopped dead. It now draws fewer pictures a second and leaves room for the page. (S-181)
+- Fixed: a slower computer stuttered its way down to a setting it could manage on every visit. What it managed is now remembered for a day. (S-181)
+- Fixed: every ride after the day's first was cut from 7 seconds to under 4, and one slow moment could cut it further or make it jump ahead. It is the whole drive every time now; Skip is there for a hurry. (S-183)
+
 ## 2.4.3 (22 Dec 2026), the show plays for everyone
 Tim, on his laptop: "Where did the whole 3 d going into yeh gates being greeted by Johnny ... It just logged into this", "It's a still image", then
 "I want everyone to see the animations by default".

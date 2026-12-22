@@ -20,6 +20,9 @@ const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), ease = u => (u =
 const STAGES = [["1", "Development"], ["2", "Production"], ["3", "Sales & Marketing"], ["4", "Finance"], ["5", "Creative"], ["6", "The Room"]];
 const SERIF = '"Source Serif 4", Georgia, serif', SANS = 'Geist, "Segoe UI", sans-serif';
 
+/* 2.4.4: what this computer could keep up with last time, for a day, so a slower one doesn't stutter its way down on every visit */
+export const paceOf = name => { const key = "sb-pace-" + name; let was = 0; try { const [l, at] = (localStorage.getItem(key) || "").split("@"); if (Date.now() - Number(at) < 864e5) was = Number(l) || 0; } catch (e) { /* start at full */ }
+  return { was: globalThis.__sbForceGL ? 0 : was, keep(l) { try { localStorage.setItem(key, l + "@" + Date.now()); } catch (e) { /* only for now */ } } }; };
 const sheet = (w, h, paint) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); paint(g, w, h); const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; t.g = g; return t; };
 const spaced = (g, px) => { try { g.letterSpacing = px + "px"; } catch (e) { /* an older browser sets it plain */ } };
 /* light thrown up a wall from the ground */
@@ -197,7 +200,7 @@ export function createLot({ calm = false } = {}) {
 
   /* ---- running it */
   const RED = new Color(1.05, .002, .006), GREEN = new Color(.22, 4.2, 1.1), look3 = [new Color(1, 1, 1), new Color(1, 1, 1), new Color(1, 1, 1)], eye = new Vector3(), aim = new Vector3(), v = new Vector3(), ptr = { x: 0, y: 0, tx: 0, ty: 0, at: -9 };
-  let host = null, raf = 0, last = 0, T = 0, on = calm ? 1 : 0, arrive = calm ? 1 : 0, ride = null, open = 0, lift = 0, go = 0, sick = 0, dead = false, seen = true, ratio = 1.5, slow = 0, count = 0, drawn = 0, asp = 1.6, pace = 16;
+  let host = null, raf = 0, last = 0, T = 0, on = calm ? 1 : 0, arrive = calm ? 1 : 0, ride = null, open = 0, lift = 0, go = 0, sick = 0, dead = false, seen = true, ratio = 1.5, slow = 0, count = 0, drawn = 0, asp = 1.6, pace = 16; const gaps = Array(9).fill(16);
   const path = new CatmullRomCurve3([new Vector3(0, 2.3, 61), new Vector3(0, 2.5, 28), new Vector3(0, 3.1, 2), new Vector3(0, 3.9, -40), new Vector3(0, 5.4, -92), new Vector3(0, 9, -132), new Vector3(0, 13, -158)], false, "centripetal");
   function place() {
     const tall = asp < .95, k = out(arrive), e = ride ? ride.e : 0;
@@ -219,10 +222,13 @@ export function createLot({ calm = false } = {}) {
   }
   const draw = () => { drawn++; composer.render(); };
   function size() { if (!host) return; const w = Math.max(2, host.clientWidth), h = Math.max(2, host.clientHeight), r = Math.min(window.devicePixelRatio || 1, ratio); renderer.setPixelRatio(r); renderer.setSize(w, h, false); composer.setPixelRatio(r); composer.setSize(w, h); bloom.setSize(w * r / 2, h * r / 2); camera.aspect = asp = w / h; bulbMat.uniforms.scale.value = shell.material.uniforms.scale.value = h * r / (2 * Math.tan(20 * PI / 180)); place(); if (!raf) draw(); }
+  const memo = paceOf("lot"); let level = 0; const ease3 = l => { level = l; if (l >= 1) ratio = 1; if (l >= 2) { bloom.enabled = false; ratio = .8; road.getRenderTarget().setSize(320, 200); } if (l >= 3) ratio = .55; }; if (memo.was) ease3(Math.min(3, memo.was));
   function loop(n) {
-    raf = 0; if (dead || !host || !seen || document.hidden) return; const gap = Math.max(0, n - last); last = n; step(Math.min(ride ? .6 : .05, gap / 1000)); draw(); if (gap < 2000) pace = pace * .8 + gap * .2;
+    raf = 0; if (dead || !host || !seen || document.hidden) return; const gap = Math.max(0, n - last); last = n; gaps[drawn % 9] = gap; pace = [...gaps].sort((a, b) => a - b)[4];
+    /* one slow moment may not make the ride jump ahead: time moves at the computer's usual step, not at the length of the hiccup (Tim, 22 Dec: "choppy for my 5090") */
+    step(Math.min(ride ? Math.min(.6, Math.max(.034, pace * 1.5 / 1000)) : .05, gap / 1000)); draw();
     /* a slower machine gets fewer pixels, then no glow and a simpler road; the lot itself always stays */
-    if (gap < 500 && ++count > 16) { slow = slow * .93 + gap * .07; if (count > 46 && slow > 30 && !window.__sbForceGL) { count = 0; slow = 0; if (ratio > 1) { ratio = 1; size(); } else if (bloom.enabled) { bloom.enabled = false; ratio = .8; road.getRenderTarget().setSize(320, 200); size(); } else if (ratio > .55) { ratio = .55; size(); } } }
+    if (gap < 500 && ++count > 16) { slow = slow * .93 + gap * .07; if (count > 46 && slow > 36 && !ride && !window.__sbForceGL) { count = 0; slow = 0; if (level < 3) { ease3(level + 1); size(); if (level > 1) memo.keep(level); } } }
     raf = requestAnimationFrame(loop);
   }
   const wake = () => { if (!raf && !dead && host && seen && !document.hidden && !calm) { last = performance.now(); raf = requestAnimationFrame(loop); } };
@@ -246,7 +252,7 @@ export function createLot({ calm = false } = {}) {
     /* the way in: resolves when the ride is over, or at the time limit whatever happens. near() is called just before the end */
     enter({ ms = 7000, near = null } = {}) { return new Promise(res => { if (calm || dead || !host) return res(); if (pace > 110) ms = Math.min(ms, 2600);   /* this computer is drawing it by hand: keep it short */ let over = false; const done = () => { if (!over) { over = true; res(); } };
       ride = { t: 0, e: 0, s: ms / 6900, from: camera.position.clone(), look: aim.clone(), done, near, show: [[.5, -52, 74, -250, 28], [.9, 58, 78, -270, 32], [1.5, 4, 92, -290, 40], [2.2, -78, 80, -300, 42], [2.6, 70, 86, -310, 44], [3.1, -26, 94, -320, 48], [3.6, 44, 82, -290, 42], [4.0, -84, 84, -330, 48], [4.4, 88, 88, -330, 50], [4.7, -34, 80, -300, 44], [5.0, 14, 92, -330, 58], [5.3, 66, 76, -300, 44], [5.6, -62, 80, -310, 46]] };
-      ptr.tx = ptr.ty = 0; lot.skip = () => { if (ride.near) ride.near(); done(); }; wake(); setTimeout(done, ms + 1500); }); }, skip() {},
+      ptr.tx = ptr.ty = 0; lot.skip = () => { if (ride.near) ride.near(); done(); }; wake(); setTimeout(done, ms + 2500); }); }, skip() {},
     unmount() { ro.disconnect(); io.disconnect(); host = null; canvas.remove(); if (raf) cancelAnimationFrame(raf); raf = 0; },
     /* for tests, pictures and films: stop the clock, move it by hand */
     hold() { cancelAnimationFrame(raf); raf = -1; }, step(dt, show = true) { step(dt); if (show) draw(); }, get drawn() { return drawn; }, get calls() { renderer.info.autoReset = false; renderer.info.reset(); draw(); return [renderer.info.render.calls, renderer.info.render.triangles]; },

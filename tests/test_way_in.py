@@ -23,18 +23,20 @@ def test_the_public_page_says_nothing_private():
     assert LOGIN.index("lot.say(first") > LOGIN.index("window.openGate = async who")
 
 
-def test_the_ride_can_be_skipped_and_is_short_the_second_time():
-    assert 'id="skip"' in LOGIN and '"Escape"' in LOGIN and "been ? 3900 : 7000" in LOGIN and "if (calm) return;" in LOGIN
-    assert "if (pace > 110) ms = Math.min(ms, 2600)" in LOT
+def test_the_ride_can_be_skipped_and_is_never_cut_down():
+    assert 'id="skip"' in LOGIN and '"Escape"' in LOGIN and "if (calm) return;" in LOGIN
+    assert "if (pace > 110) ms = Math.min(ms, 2600)" in LOT and "[...gaps].sort" in LOT      # only a computer that is slow all the time, never one hiccup
+    assert "been ?" not in LOGIN and "ms = 7000" in LOT      # 2.4.4 (Tim, 22 Dec: "it crushed the drive though the studio"): the whole drive, every time
 
 
-def test_sound_is_off_until_asked_for_and_is_a_real_licensed_recording():
-    """2.4.2 (Tim, 22 Dec: "this is heavily synthised and not doing it justice"): a real cello, kept with the credit its licence asks for."""
-    assert 'store("sb-sound") === "on"' in LOGIN and "http" not in SOUND and "createOscillator" not in SOUND
+def test_sound_plays_unless_muted_and_is_a_real_licensed_recording():
+    """2.4.4 (Tim, 22 Dec: "No music though"): on by default, from the first click, with Mute always in reach. 2.4.2 (Tim, 22 Dec: "this is heavily synthised and not doing it justice"): a real cello, kept with the credit its licence asks for."""
+    assert 'store("sb-sound") !== "off"' in LOGIN and "http" not in SOUND and "createOscillator" not in SOUND
+    assert 'want ? "Mute" : "Play music"' in LOGIN and ".admitted #snd" not in CSS and "setTargetAtTime(LEVEL, at(), 1.4)" in SOUND
     credit = (ROOT / "ui" / "music" / "CREDITS.txt").read_text(encoding="utf-8")
     assert "Philip Milman" in credit and "creativecommons.org/licenses/by/3.0" in credit and "BWV 1007" in credit
     assert "Philip Milman, CC BY 3.0" in LOGIN and '$("cred").hidden = !want' in LOGIN
-    for n in ("gate", "ride", "ride-short"):
+    for n in ("gate", "ride"):
         assert 60_000 < (ROOT / "ui" / "music" / f"{n}.m4a").stat().st_size < 3_500_000 and n in SOUND
 
 
@@ -67,7 +69,7 @@ def test_the_show_plays_for_everyone_and_can_be_stopped():
     """2.4.3 (Tim, 22 Dec: "I want everyone to see the animations by default"): the computer's setting no longer holds the page still, and stopping it is one click."""
     theme = (ROOT / "ui" / "theme.js").read_text(encoding="utf-8")
     assert 'calm = pref === "still";' in theme and 'pref === "auto" && os' not in theme
-    assert 'id="rest" hidden>Stop motion<' in LOGIN and '$("rest").hidden = calm;' in LOGIN and 'motion("still")' in LOGIN
+    assert 'id="rest" hidden>Animations off<' in LOGIN and '$("rest").hidden = calm;' in LOGIN and 'motion("still")' in LOGIN
     assert 'id="play">Play the entrance<' in LOGIN and '$("still").hidden = !calm' in LOGIN and 'motion("full")' in LOGIN
     carried = re.findall(r'sessionStorage.setItem\("sb-email", ([^;]+)\)', LOGIN)
     assert carried == ['$("email").value'] and ".pass-still[hidden] { display: none; }" in CSS      # the email comes along, never the password
