@@ -4,6 +4,10 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 2.4.8 (25 Dec 2026), straight to Home
+Tim: "take out the first bridge crossing after you go through the studio its not needed".
+- Removed: the bridge crossing between the lot and Home. The drive goes through the gate, down the lot and straight to Home, about four seconds sooner, and the music is cut to end with it. (S-190)
+
 ## 2.4.7 (25 Dec 2026), signed out after 30 minutes away
 Tim: "make sure log in time out to the log in page when no use for 30 min that way updates get oushed to every user and better security".
 - New: thirty minutes with no mouse, key, touch or scroll in any open tab signs you out to the sign-in page, with a minute's warning and a Stay signed in button. The server enforces it too. It was 12 hours, and an open page never counted as unused. (S-189)

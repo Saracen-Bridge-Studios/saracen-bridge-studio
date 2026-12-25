@@ -56,7 +56,7 @@
 <script>if (/[?&]away=/.test(location.search)) { document.querySelector(".lede").textContent = "You were signed out after 30 minutes away."; history.replaceState(null, "", "/login"); }</script>
 <script>document.getElementById("pwshow").addEventListener("click",function(){var i=document.getElementById("password"),v=i.type==="password";i.type=v?"text":"password";this.textContent=v?"Hide":"Show";});</script>
 <script type="module">
-  /* 2.4.0: the way in. The page above signs you in with none of this; it adds the studio gate, Jonny on the door, and the ride to the bridge.
+  /* 2.4.0: the way in. The page above signs you in with none of this; it adds the studio gate, Jonny on the door, and the ride down the lot.
      Motion off: the lot stands still, signing in goes straight through, and the pass offers to play the entrance (2.4.3). No 3D in this browser: a picture of the lot. */
   const $ = id => document.getElementById(id), stage = document.querySelector(".lot"), body = document.body, calm = SB_MOTION.calm, store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
   const hour = new Date().getHours(), hello = window.SB_HOLIDAY ? window.SB_HOLIDAY : hour >= 23 || hour < 5 ? "Working late" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening", today = new Date().toDateString(), been = store("sb-gate") === today;
@@ -87,19 +87,15 @@
       /* a browser lets a page play nothing until it is touched: it starts with the first click or key, unless that click is Mute */
       if (want) { for (const w of ["pointerdown", "keydown"]) addEventListener(w, ev => { if (ev.target !== $("snd") && want && !body.classList.contains("admitted")) tune().then(s => s && s.arrive()).catch(() => {}); }, { once: true }); } }
 
-    /* the bridge itself, built and drawn once behind the gate, so the ride runs straight onto it */
-    const box = document.createElement("div"); box.className = "lot-span"; let span = null; if (!calm) try { stage.append(box); span = m.createScene({ calm, holiday: !!window.SB_HOLIDAY }); span.theme(SB_THEME.three); span.park(box); } catch (e) { span = null; }
-    const over = near => { if (!span) { near(); return Promise.resolve(); } const p = span.crossOver(4400, near); requestAnimationFrame(() => box.classList.add("on")); setTimeout(() => lot.hold(), 900); return p; };
-
     window.gateNo = () => { body.classList.remove("refused"); void body.offsetWidth; body.classList.add("refused"); lot.deny(); lot.say("Check your pass"); if (jon) jon.mood("concern"); clearTimeout(back); back = setTimeout(settle, 5200); if (want) tune().then(s => s && s.no()).catch(() => {}); };
     window.openGate = async who => {
       const first = String(who.name || "").trim().split(/\s+/)[0]; settle(); lot.say(first ? `${window.SB_HOLIDAY || "Welcome"}, ${first}` : window.SB_HOLIDAY || "Welcome back"); try { sessionStorage.setItem("sb-intro", "1"); } catch (e) { /* storage is off */ }
       if (calm) return; store("sb-gate", today); try { sessionStorage.setItem("sb-open", "1"); } catch (e) { /* the script stays closed until you scroll to it */ } let s = null; if (want) s = await Promise.race([tune().catch(() => null), new Promise(r => setTimeout(r, 400))]);
       if (jon) { await new Promise(r => { clap = r; jon.play("snap"); setTimeout(r, 900); }); clap = null; }
       if (s) s.ride(); body.classList.add("admitted"); $("skip").hidden = false; $("skip").focus({ preventScroll: true });
-      let gone = false, stop = null; const out = new Promise(r => { stop = r; }), near = () => { body.classList.add("arrived"); if (s) s.fade(1.1); }, skip = () => { gone = true; near(); lot.skip(); setTimeout(stop, 350); }; $("skip").addEventListener("click", skip); stage.addEventListener("pointerdown", skip); addEventListener("keydown", e => { if (e.key === "Escape") skip(); });
-      /* through the gate, down the lot, then over the bridge */
-      await Promise.race([out, new Promise(r => { const go = () => { if (gone) return; gone = true; over(near).catch(near).then(r); }; lot.enter({ near: go }).then(go); })]);
+      let stop = null; const out = new Promise(r => { stop = r; }), near = () => { body.classList.add("arrived"); if (s) s.fade(1.1); }, skip = () => { near(); lot.skip(); setTimeout(stop, 350); }; $("skip").addEventListener("click", skip); stage.addEventListener("pointerdown", skip); addEventListener("keydown", e => { if (e.key === "Escape") skip(); });
+      /* through the gate and down the lot, then straight to Home (2.4.8, Tim, 25 Dec: "take out the first bridge crossing after you go through the studio") */
+      await Promise.race([out, lot.enter({ near })]);
     };
   } catch (e) { picture(); }
   document.addEventListener("webglcontextlost", () => picture(), true);

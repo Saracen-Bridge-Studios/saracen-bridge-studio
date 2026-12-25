@@ -80,8 +80,9 @@ def test_a_slower_computer_slows_the_bridge_but_never_freezes_it():
     assert 'paceOf("home")' in home and "memo.keep(level)" in home and 'paceOf("lot")' in lot and "memo.keep(level)" in lot
 
 
-def test_the_way_in_crosses_the_bridge_and_opens_the_script():
-    """2.4.4 (Tim, 22 Dec: "where did the book opening animation and the bridge crossing animations go?"): the new gate had replaced the crossing."""
-    home, studio = (ROOT / "ui3d" / "scene.js").read_text(encoding="utf-8"), (UI / "studio.js").read_text(encoding="utf-8")
-    assert "crossOver(ms" in home and "setTimeout(res, ms + 900)" in home and "span.crossOver(4400, near)" in LOGIN and "span.park(box)" in LOGIN and "lot.enter({ near: go })" in LOGIN
+def test_the_way_in_goes_straight_home_and_opens_the_script():
+    """2.4.4 (Tim, 22 Dec: "where did the book opening animation ... go?"). 2.4.8 (Tim, 25 Dec: "take out the first bridge crossing after you go through the
+    studio its not needed"): the drive ends at Home; the bridge is there."""
+    studio = (UI / "studio.js").read_text(encoding="utf-8")
+    assert "crossOver" not in LOGIN and "createScene" not in LOGIN and "lot.enter({ near })" in LOGIN
     assert 'setItem("sb-open", "1")' in LOGIN and "openScript(hero);" in studio and '["wheel", "pointerdown", "keydown", "touchstart"]' in studio      # your own hand always wins

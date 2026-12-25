@@ -1,7 +1,7 @@
 /* Sound for the way in. Since 2.4.4 it plays for everyone (Tim, 22 Dec 2026: "No music though"), rising quietly from the first click or key, with
    Mute beside it. 2.4.2 (Tim, 22 Dec 2026: "maybe something like a cello and a calssical piece", then "this is
    heavily synthised and not doing it justice"): the Prelude from Bach's first Cello Suite, a real recording by Philip Milman (ui/music/CREDITS.txt).
-   The whole piece plays at the gate; when the gate opens it goes to its own last bars, timed so the final chord lands as you reach the bridge. */
+   The whole piece plays at the gate; when the gate opens it goes to its own last bars, timed so the final chord lands as the drive ends. */
 const LEVEL = .5;
 export function lotSound(ctx) {
   const out = ctx.createGain(), at = () => ctx.currentTime, kept = {}; out.gain.value = .8; out.connect(ctx.destination);

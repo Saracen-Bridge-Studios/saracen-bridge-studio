@@ -27,5 +27,5 @@ def test_it_comes_and_goes_by_itself():
 def test_the_tree_lights_and_snow_are_only_made_for_the_holidays():
     ui3d = UI.parent / "ui3d"
     lot, scene = ((ui3d / f).read_text(encoding="utf-8") for f in ("lot.js", "scene.js"))
-    assert LOGIN.count("holiday: !!window.SB_HOLIDAY") == 2 and "holiday: !!window.SB_HOLIDAY" in STUDIO
+    assert LOGIN.count("holiday: !!window.SB_HOLIDAY") == 1 and "holiday: !!window.SB_HOLIDAY" in STUDIO
     assert "holiday ? dressLot(" in lot and "if (holiday) {" in scene and lot.count("holiday = false") == scene.count("holiday = false") == 1
