@@ -31,11 +31,11 @@ def test_the_ride_can_be_skipped_and_is_never_cut_down():
 
 def test_sound_plays_unless_muted_and_is_a_real_licensed_recording():
     """2.4.4 (Tim, 22 Dec: "No music though"): on by default, from the first click, with Mute always in reach. 2.4.2 (Tim, 22 Dec: "this is heavily synthised and not doing it justice"): a real cello, kept with the credit its licence asks for."""
-    assert 'store("sb-sound") !== "off"' in LOGIN and "http" not in SOUND and "createOscillator" not in SOUND
-    assert 'want ? "Mute" : "Play music"' in LOGIN and ".admitted #snd" not in CSS and "setTargetAtTime(LEVEL, at(), 1.4)" in SOUND
+    assert 'getItem("sb-sound") !== "off"' in LOGIN and "http" not in SOUND and "createOscillator" not in SOUND
+    assert 'm.on ? "Mute" : "Play music"' in LOGIN and ".admitted #snd" not in CSS
     credit = (ROOT / "ui" / "music" / "CREDITS.txt").read_text(encoding="utf-8")
     assert "Philip Milman" in credit and "creativecommons.org/licenses/by/3.0" in credit and "BWV 1007" in credit
-    assert "Philip Milman, CC BY 3.0" in LOGIN and '$("cred").hidden = !want' in LOGIN
+    assert "Philip Milman, CC BY 3.0" in LOGIN and 'cred.hidden = !m.on' in LOGIN
     for n in ("gate", "ride"):
         assert 60_000 < (ROOT / "ui" / "music" / f"{n}.m4a").stat().st_size < 3_500_000 and n in SOUND
 
@@ -73,3 +73,11 @@ def test_the_show_plays_for_everyone_and_can_be_stopped():
     assert 'id="play">Play the entrance<' in LOGIN and '$("still").hidden = !calm' in LOGIN and 'motion("full")' in LOGIN
     carried = re.findall(r'sessionStorage.setItem\("sb-email", ([^;]+)\)', LOGIN)
     assert carried == ['$("email").value'] and ".pass-still[hidden] { display: none; }" in CSS      # the email comes along, never the password
+
+
+def test_the_music_never_has_to_be_ready_in_time():
+    """2.4.9 (Tim, 25 Dec: "the sound still cuts out and only works half the time"): it gave up if the player wasn't ready 0.4 s after signing in, heard only
+    the first touch, streamed the piece, and faded the last chord as it landed."""
+    assert "Promise.race([tune()" not in LOGIN and LOGIN.index("gateMusic({") < LOGIN.index('import("/ui/scene3d.js")')          # ready before the 3D
+    assert "new Audio(" not in SOUND and "once: true" not in SOUND and '"pointerup"' in SOUND and '"keydown"' in SOUND and "from: late" in SOUND
+    assert "lot.enter({ near })]); if (s && s.on) { s.fade(.45); await" in LOGIN and "s.fade(1.1)" not in LOGIN

@@ -56,6 +56,15 @@
 <script>if (/[?&]away=/.test(location.search)) { document.querySelector(".lede").textContent = "You were signed out after 30 minutes away."; history.replaceState(null, "", "/login"); }</script>
 <script>document.getElementById("pwshow").addEventListener("click",function(){var i=document.getElementById("password"),v=i.type==="password";i.type=v?"text":"password";this.textContent=v?"Hide":"Show";});</script>
 <script type="module">
+  /* sound: on for everyone unless they mute it (2.4.4), and remembered. On its own, ahead of the 3D, so it is ready first (2.4.9) */
+  if (!SB_MOTION.calm) {
+    let want = true; try { want = localStorage.getItem("sb-sound") !== "off"; } catch (e) { /* storage is off */ }
+    const snd = document.getElementById("snd"), cred = document.getElementById("cred"), { gateMusic } = await import("/ui/lot-sound.js"), m = window.SB_SOUND = gateMusic({ on: want });
+    if (m) { const label = () => { snd.textContent = m.on ? "Mute" : "Play music"; cred.hidden = !m.on; }; label(); snd.hidden = false;
+      snd.addEventListener("click", () => { m.turn(!m.on); label(); try { localStorage.setItem("sb-sound", m.on ? "on" : "off"); } catch (e) { /* only for now */ } }); }
+  }
+</script>
+<script type="module">
   /* 2.4.0: the way in. The page above signs you in with none of this; it adds the studio gate, Jonny on the door, and the ride down the lot.
      Motion off: the lot stands still, signing in goes straight through, and the pass offers to play the entrance (2.4.3). No 3D in this browser: a picture of the lot. */
   const $ = id => document.getElementById(id), stage = document.querySelector(".lot"), body = document.body, calm = SB_MOTION.calm, store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
@@ -80,22 +89,15 @@
     let back = 0; const settle = () => { clearTimeout(back); lot.say(hello); if (jon) jon.mood("idle"); };
     $("password").addEventListener("focus", () => jon && jon.mood("listen")); $("password").addEventListener("blur", () => jon && jon.mood("idle")); f.addEventListener("input", () => { if (body.classList.contains("refused")) { body.classList.remove("refused"); settle(); } });
 
-    /* sound: on for everyone unless they mute it (2.4.4), and remembered */
-    let snd = null, AC = window.AudioContext || window.webkitAudioContext, want = store("sb-sound") !== "off"; const label = () => { $("snd").textContent = want ? "Mute" : "Play music"; $("cred").hidden = !want; };
-    let made = null; const tune = async () => { if (!want || !AC) return null; await (made = made || import("/ui/lot-sound.js").then(({ lotSound }) => { const ctx = new AC(); snd = Object.assign(lotSound(ctx), { ctx }); }).catch(e => { made = null; throw e; })); if (!want || !snd) return null; if (snd.ctx.state === "suspended") await snd.ctx.resume(); return snd; };
-    if (AC && !calm) { $("snd").hidden = false; label(); import("/ui/lot-sound.js").catch(() => {}); $("snd").addEventListener("click", async () => { want = !want; store("sb-sound", want ? "on" : "off"); label(); if (want) tune().then(s => s && s.arrive()).catch(() => {}); else if (snd) { snd.stop(); snd.ctx.close(); snd = made = null; } });
-      /* a browser lets a page play nothing until it is touched: it starts with the first click or key, unless that click is Mute */
-      if (want) { for (const w of ["pointerdown", "keydown"]) addEventListener(w, ev => { if (ev.target !== $("snd") && want && !body.classList.contains("admitted")) tune().then(s => s && s.arrive()).catch(() => {}); }, { once: true }); } }
-
-    window.gateNo = () => { body.classList.remove("refused"); void body.offsetWidth; body.classList.add("refused"); lot.deny(); lot.say("Check your pass"); if (jon) jon.mood("concern"); clearTimeout(back); back = setTimeout(settle, 5200); if (want) tune().then(s => s && s.no()).catch(() => {}); };
+    window.gateNo = () => { body.classList.remove("refused"); void body.offsetWidth; body.classList.add("refused"); lot.deny(); lot.say("Check your pass"); if (jon) jon.mood("concern"); clearTimeout(back); back = setTimeout(settle, 5200); if (window.SB_SOUND) window.SB_SOUND.no(); };
     window.openGate = async who => {
       const first = String(who.name || "").trim().split(/\s+/)[0]; settle(); lot.say(first ? `${window.SB_HOLIDAY || "Welcome"}, ${first}` : window.SB_HOLIDAY || "Welcome back"); try { sessionStorage.setItem("sb-intro", "1"); } catch (e) { /* storage is off */ }
-      if (calm) return; store("sb-gate", today); try { sessionStorage.setItem("sb-open", "1"); } catch (e) { /* the script stays closed until you scroll to it */ } let s = null; if (want) s = await Promise.race([tune().catch(() => null), new Promise(r => setTimeout(r, 400))]);
+      if (calm) return; store("sb-gate", today); try { sessionStorage.setItem("sb-open", "1"); } catch (e) { /* the script stays closed until you scroll to it */ } const s = window.SB_SOUND;
       if (jon) { await new Promise(r => { clap = r; jon.play("snap"); setTimeout(r, 900); }); clap = null; }
       if (s) s.ride(); body.classList.add("admitted"); $("skip").hidden = false; $("skip").focus({ preventScroll: true });
-      let stop = null; const out = new Promise(r => { stop = r; }), near = () => { body.classList.add("arrived"); if (s) s.fade(1.1); }, skip = () => { near(); lot.skip(); setTimeout(stop, 350); }; $("skip").addEventListener("click", skip); stage.addEventListener("pointerdown", skip); addEventListener("keydown", e => { if (e.key === "Escape") skip(); });
+      let stop = null; const out = new Promise(r => { stop = r; }), near = () => body.classList.add("arrived"), skip = () => { near(); if (s) s.fade(.3); lot.skip(); setTimeout(stop, 350); }; $("skip").addEventListener("click", skip); stage.addEventListener("pointerdown", skip); addEventListener("keydown", e => { if (e.key === "Escape") skip(); });
       /* through the gate and down the lot, then straight to Home (2.4.8, Tim, 25 Dec: "take out the first bridge crossing after you go through the studio") */
-      await Promise.race([out, lot.enter({ near })]);
+      await Promise.race([out, lot.enter({ near })]); if (s && s.on) { s.fade(.45); await new Promise(r => setTimeout(r, 400)); }      /* the last chord dies away; it isn't cut */
     };
   } catch (e) { picture(); }
   document.addEventListener("webglcontextlost", () => picture(), true);

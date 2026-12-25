@@ -4,6 +4,12 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 2.4.9 (25 Dec 2026), the music plays every time
+Tim: "the sound still cuts out and only works half the time  im on my 5090 so thats not the issue".
+- Fixed: the music is loaded whole and made ready while the page opens, ahead of the 3D, and starts with your first click, tap or key wherever it is. Before, a player not ready 0.4 seconds after signing in left the ride silent. (S-191)
+- Fixed: the last chord dies away on its own; it used to be faded, then cut, as the page changed. (S-191)
+- Fixed: Mute and Play music carry on from the same place. (S-191)
+
 ## 2.4.8 (25 Dec 2026), straight to Home
 Tim: "take out the first bridge crossing after you go through the studio its not needed".
 - Removed: the bridge crossing between the lot and Home. The drive goes through the gate, down the lot and straight to Home, about four seconds sooner, and the music is cut to end with it. (S-190)
