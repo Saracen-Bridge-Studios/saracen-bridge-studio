@@ -4,6 +4,12 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 2.4.7 (25 Dec 2026), signed out after 30 minutes away
+Tim: "make sure log in time out to the log in page when no use for 30 min that way updates get oushed to every user and better security".
+- New: thirty minutes with no mouse, key, touch or scroll in any open tab signs you out to the sign-in page, with a minute's warning and a Stay signed in button. The server enforces it too. It was 12 hours, and an open page never counted as unused. (S-189)
+- Changed: this update signs everyone out once, so every open page picks up the new version. (S-189)
+- AI work carries on after you're signed out, and now keeps the server awake until it's finished. (S-189)
+
 ## 2.4.6 (25 Dec 2026), The Bridge
 Tim: "we are calling it The Bridge now not saraacen bridge so lets make that chane everywhere  take out the opurple saracen brisge logoi for now too".
 - Changed: the name is The Bridge on every page, the 3D gate and water tower, Jonny, the Room, the AI's instructions, Word reports and the sales workbook's titles. (S-188)

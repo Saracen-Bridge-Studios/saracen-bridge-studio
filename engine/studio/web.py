@@ -6,7 +6,7 @@ runs. What web mode adds:
 * team sign-in: a login per person (email and password), kept in the data folder as web_users.json. Passwords are
   hashed with scrypt (n=2^17, r=8, p=1, 16-byte salt: OWASP's figures), never stored or logged in clear.
 * sessions held on the server: a random 256-bit id in an HttpOnly, SameSite=Strict cookie (Secure over https), a new id
-  at every sign-in, 12 hours idle and 7 days at most, and every session of a person ends when their password changes.
+  at every sign-in, 30 minutes without use (2.4.7) and 7 days at most, and every session of a person ends when their password changes.
 * sign-in throttling: five wrong passwords in 15 minutes for one email from one address, or twenty from one address,
   wait 15 minutes. Counted per address (1.3.15), so guesses from elsewhere never lock the real person out.
 * cross-site requests refused: a request that changes something must come from the Studio's own pages (the browser's
@@ -37,7 +37,9 @@ from . import store
 ENABLED = os.environ.get("STUDIO_WEB") == "1"
 COOKIE = "sb_session"
 USERS_FILE = "web_users.json"
-IDLE_S, ABSOLUTE_S = 12 * 3600, 7 * 24 * 3600
+# 2.4.7 (Tim, 25 Dec: "make sure log in time out to the log in page when no use for 30 min that way updates get pushed to every user and better
+# security"). An open page checks in every few seconds; those calls say how long nobody has touched it, and don't count as use.
+IDLE_S, ABSOLUTE_S = int(float(os.environ.get("STUDIO_IDLE_MINUTES", "30")) * 60), 7 * 24 * 3600
 SCRYPT = {"n": 2 ** 17, "r": 8, "p": 1, "dklen": 32}
 SCRYPT_MAXMEM = 256 * 1024 * 1024
 MAX_FAILS_EMAIL, MAX_FAILS_IP, WINDOW_S = 5, 20, 15 * 60
@@ -226,7 +228,7 @@ def login(email: str, password: str, ip: str = "") -> tuple[str, dict]:
     with _lock:
         _fails.pop(ekey, None)
         _load_sessions()
-        _sessions[_skey(sid)] = {"email": email, "created": now, "seen": now}
+        _sessions[_skey(sid)] = {"email": email, "created": now, "used": now}
         _save_sessions(force=True)
     return sid, public(email, users()[email])
 
@@ -248,7 +250,8 @@ def _load_sessions() -> None:
         return
     _sessions_loaded = True
     try:
-        _sessions.update(json.loads((store.base() / SESSIONS_FILE).read_text(encoding="utf-8")))
+        saved = json.loads((store.base() / SESSIONS_FILE).read_text(encoding="utf-8"))
+        _sessions.update({k: v for k, v in saved.items() if "used" in v})        # sign-ins from before 2.4.7 end here, so every page gets the new version
     except (OSError, ValueError):
         pass
 
@@ -259,7 +262,7 @@ def _save_sessions(force: bool = False) -> None:
         return
     _sessions_saved = time.time()
     now = time.time()
-    keep = {k: v for k, v in _sessions.items() if now - v["seen"] <= IDLE_S and now - v["created"] <= ABSOLUTE_S}
+    keep = {k: v for k, v in _sessions.items() if now - v["used"] <= IDLE_S and now - v["created"] <= ABSOLUTE_S}
     f = store.base() / SESSIONS_FILE
     tmp = f.with_suffix(".tmp")
     tmp.write_text(json.dumps(keep), encoding="utf-8")
@@ -267,7 +270,8 @@ def _save_sessions(force: bool = False) -> None:
     os.replace(tmp, f)
 
 
-def session(sid: str | None) -> dict | None:
+def session(sid: str | None, used: bool = True) -> dict | None:
+    """Who this sign-in belongs to. `used`: a person did this, so their 30 minutes start again."""
     if not sid:
         return None
     now = time.time()
@@ -275,10 +279,11 @@ def session(sid: str | None) -> dict | None:
         _load_sessions()
         k = _skey(sid)
         s = _sessions.get(k)
-        if not s or now - s["seen"] > IDLE_S or now - s["created"] > ABSOLUTE_S:
+        if not s or now - s["used"] > IDLE_S or now - s["created"] > ABSOLUTE_S:
             _sessions.pop(k, None)
             return None
-        s["seen"] = now
+        if used:
+            s["used"] = now
         email = s["email"]
         _save_sessions()
     u = users().get(email)

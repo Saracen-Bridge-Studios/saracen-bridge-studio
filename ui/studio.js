@@ -766,6 +766,27 @@ function webFoot(foot) {
     el("div", { class: "ver" }, el("span", {}, VERSION ? `v${VERSION}` : ""),
       el("span", { class: "privacy on", role: "status", title: "Signed in over a secure connection to your company's server." }, el("i", { class: "lamp", "aria-hidden": "true" }), "Team · secure")));
 }
+/* 2.4.7 (Tim, 25 Dec: "log in time out to the log in page when no use for 30 min"): thirty minutes with no mouse, key, touch or scroll in any
+   open tab signs out, with a minute's warning. The page's own check-ins say they aren't use. Work being sent or an answer arriving counts as use. */
+function awayWatch(ms) {
+  const KEY = "sb-used", real = window.fetch.bind(window); let used = Date.now(), wrote = 0, busy = 0, note = null, over = false;
+  const last = () => { let o = 0; try { o = Number(localStorage.getItem(KEY)) || 0; } catch (e) { /* this tab only */ } return Math.max(used, Math.min(o, Date.now())); };
+  const touch = () => { if (over || check()) return; used = Date.now(); if (note) { note.remove(); note = null; } if (used - wrote > 3000) { wrote = used; try { localStorage.setItem(KEY, used); } catch (e) { /* this tab only */ } } };
+  const leave = async () => { over = true; try { sessionStorage.removeItem(askKey()); } catch (e) { /* off */ } await real("/api/web/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {}); location.replace("/login?away=1"); };
+  function check() {
+    if (over) return true; if (busy) used = Date.now(); const left = ms - (Date.now() - last()); if (left <= 0) { leave(); return true; }
+    if (left > 60000) { if (note) { note.remove(); note = null; } return false; }
+    if (!note) { note = el("div", { class: "new-version", role: "alert" }, icon("info"), el("span", {}), el("button", { type: "button", class: "btn sm primary", onclick: touch }, "Stay signed in")); document.body.append(note); note.children[1].textContent = "No one has used this page for a while. You'll be signed out in a minute."; }
+    return false;
+  }
+  window.fetch = (u, o = {}) => {
+    if (typeof u !== "string" || !u.startsWith("/")) return real(u, o);
+    const sends = (o.method || "GET") !== "GET" && u !== "/api/heartbeat"; if (!sends) return real(u, !busy && Date.now() - last() > 45000 ? { ...o, headers: { ...(o.headers || {}), "X-Studio-Away": "1" } } : o);
+    busy++; return real(u, o).finally(() => { busy--; used = Date.now(); });
+  };
+  for (const w of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart", "scroll"]) addEventListener(w, touch, { passive: true, capture: true });
+  document.addEventListener("visibilitychange", check); addEventListener("focus", check); setInterval(check, Math.min(5000, ms / 10)); touch();
+}
 async function webSignOut() { try { sessionStorage.removeItem(askKey()); } catch (e) { /* off */ } await api.post("/api/web/logout", {}).catch(() => {}); location.href = "/login"; }
 function engineChip() {
   /* Tim, 13 Oct: no model names here. Local compute (this computer) or cloud compute (the user's own AI account), one click apart. */
@@ -3825,7 +3846,7 @@ function displayCard() {
   const reveal = () => { if (!boot || boot.classList.contains("done")) return; setTimeout(() => { boot.classList.add("done"); setTimeout(() => boot.remove(), 600); }, Math.max(0, 1500 - (performance.now() - t0))); };
   try {
     WEB = await api.get("/api/web/me").catch(() => WEB);
-    if (WEB.web) document.body.classList.add("web");
+    if (WEB.web) { document.body.classList.add("web"); if (WEB.away_s) awayWatch(WEB.away_s * 1000); }
     CAT = await api.get("/api/catalog");
     VERSION = (await api.get("/api/health").catch(() => ({}))).version || "";
     AI = await api.get("/api/ai/status").catch(() => AI);

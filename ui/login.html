@@ -53,6 +53,7 @@
     } catch (e) { msg.textContent = e.message; b.disabled = false; if (window.gateNo) window.gateNo(); }
   });
 </script>
+<script>if (/[?&]away=/.test(location.search)) { document.querySelector(".lede").textContent = "You were signed out after 30 minutes away."; history.replaceState(null, "", "/login"); }</script>
 <script>document.getElementById("pwshow").addEventListener("click",function(){var i=document.getElementById("password"),v=i.type==="password";i.type=v?"text":"password";this.textContent=v?"Hide":"Show";});</script>
 <script type="module">
   /* 2.4.0: the way in. The page above signs you in with none of this; it adds the studio gate, Jonny on the door, and the ride to the bridge.

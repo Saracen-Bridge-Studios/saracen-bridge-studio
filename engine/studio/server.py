@@ -23,7 +23,7 @@ from starlette.concurrency import run_in_threadpool
 from . import web
 from . import agents, agreement, assist, bfi, bfiread, brandspot, budget, bugs, casting, coverage, estimates, schedreason, sales, fetch, finance, greenlight, incentive, jobs, keys, knowledge, llm, lookbook, lookups, ocr, producerfee, refdata, script, store, termsheet
 
-VERSION = "2.4.6"
+VERSION = "2.4.7"
 UI_DIR = refdata.app_root() / "ui"
 CATALOG = json.loads((refdata.app_root() / "tools" / "catalog.json").read_text(encoding="utf-8"))
 GENRES = json.loads((refdata.app_root() / "tools" / "genres.json").read_text(encoding="utf-8"))   # Tim's list (1.1.2)
@@ -69,7 +69,7 @@ async def _web_gate(request, call_next):
         return JSONResponse(status_code=403, content={"detail": "Refused: that request didn't come from the Studio's own pages."})
     if path in _WEB_OPEN or path.startswith("/ui/"):
         return await call_next(request)
-    user = web.session(request.cookies.get(web.COOKIE))
+    user = web.session(request.cookies.get(web.COOKIE), used="x-studio-away" not in request.headers)
     if not user:
         if path.startswith("/api/"):
             return JSONResponse(status_code=401, content={"detail": "Signed out. Sign in again.", "signin": True})
@@ -196,7 +196,7 @@ def web_logout(request: Request, response: Response):
 def web_me(request: Request):
     if not web.ENABLED:
         return {"web": False}
-    return {**_web_me(request), "viewing": _web_viewing(request)}
+    return {**_web_me(request), "viewing": _web_viewing(request), "away_s": web.IDLE_S}
 
 
 def _web_viewing(request: Request) -> dict | None:

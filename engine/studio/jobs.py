@@ -5,8 +5,10 @@ Jobs live in library.db, so a queue of thousands survives closing the app or a c
 """
 from __future__ import annotations
 
+import os
 import threading
 import traceback
+import urllib.request
 
 from . import bfiread, brandspot, casting, coverage, elements, lookbook, report, schedreason, store
 
@@ -15,6 +17,7 @@ _thread: threading.Thread | None = None
 _stop = threading.Event()
 _wake = threading.Event()
 POLL = 2.0
+STAY_UP_S = 300.0
 _current: dict | None = None            # the job the worker is on right now, whatever its row says (1.3.1)
 
 
@@ -96,9 +99,22 @@ def _claim() -> tuple[str, dict | None]:
     return "", None
 
 
+def _stay_up(done: threading.Event) -> None:
+    """2.4.7: Cloudflare puts the Studio to sleep after 30 minutes with no visits. An open page used to keep it up; now that pages
+    sign out when nobody is there, a long job visits its own address every few minutes until it's finished."""
+    url = os.environ.get("STUDIO_PUBLIC_URL", "").strip().rstrip("/")
+    while url and os.environ.get("STUDIO_CLOUD") == "1" and not done.wait(STAY_UP_S):
+        try:
+            urllib.request.urlopen(urllib.request.Request(url + "/api/health", headers={"User-Agent": "Mozilla/5.0 (The Bridge)"}), timeout=20).close()
+        except Exception:  # noqa: BLE001 - try again next time
+            pass
+
+
 def _run(job: dict, owner: str) -> None:
     global _current
     _current = dict(job, _owner=owner)
+    done = threading.Event()
+    threading.Thread(target=_stay_up, args=(done,), name="studio-stay-up", daemon=True).start()
     try:
         HANDLERS[job["kind"]](job)
         if store.get_job(job["id"])["status"] == "running":
@@ -113,6 +129,7 @@ def _run(job: dict, owner: str) -> None:
             store.set_job(job["id"], status="error", error=f"{e.__class__.__name__}: {e}"[:500])
         traceback.print_exc()
     finally:
+        done.set()
         _current = None
 
 
