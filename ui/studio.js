@@ -769,7 +769,9 @@ function webFoot(foot) {
 /* 2.4.10 (Tim, 25 Dec: "make sure to save anything if someone is typing into a window ... so it reloads and avoids lost work"): whatever a person has changed on
    the page they're on goes to their own folder on the server a second after they pause, and is put back when they sign in again or reload. It isn't
    kept in the browser, where the next person at a shared computer could read it. Never a password, a key, or anything in Settings. */
-const DRAFT = { items: new Map(), timer: 0, sent: false, putting: false };
+const DRAFT = { items: new Map(), timer: 0, sent: false, putting: false, own: null };
+/* rows a page builds itself (the budget's other places, 2.4.11) are kept as one piece: { box, get, set, dirty } */
+const draftOwn = () => { if (!WEB.web || WEB.viewing || !DRAFT.own) return; DRAFT.own.dirty = true; clearTimeout(DRAFT.timer); DRAFT.timer = setTimeout(() => draftSend().catch(() => {}), 1000); };
 const draftArea = e => e.closest(".ask") ? "ask" : e.closest(".bug-modal") ? "bug" : e.closest(".scrim") ? "box" : app().contains(e) ? "page" : "";
 const draftRoot = a => a === "ask" ? document.querySelector(".ask") : a === "bug" ? document.querySelector(".bug-modal") : a === "page" ? app() : null;
 const draftable = e => e.matches && e.matches("input, textarea, select") && !["password", "file", "search", "submit", "button", "hidden"].includes(e.type) && !location.hash.startsWith("#/settings") && !!draftArea(e);
@@ -781,30 +783,32 @@ function draftLabel(e) {
 const draftSame = (root, e) => [...root.querySelectorAll(e.tag || e.tagName.toLowerCase())].filter(x => x.type === e.type && draftLabel(x) === (e.label ?? draftLabel(e)));
 const draftValue = e => e.type === "checkbox" || e.type === "radio" ? e.checked : e.value;
 function draftNote(e) {
+  if (DRAFT.own && DRAFT.own.box.contains(e)) return draftOwn();
   if (!WEB.web || WEB.viewing || !draftable(e)) return; const area = draftArea(e), root = draftRoot(area) || e.closest(".scrim"), it = { area, tag: e.tagName.toLowerCase(), type: e.type, label: draftLabel(e), value: draftValue(e) }; it.nth = Math.max(0, draftSame(root, it).indexOf(e));
   DRAFT.items.set([area, it.tag, it.type, it.label, it.nth].join("|"), Object.assign(it, { node: e })); clearTimeout(DRAFT.timer); DRAFT.timer = setTimeout(() => draftSend().catch(() => {}), 1000);
 }
 function draftBody(chat) {
   const items = []; for (const [k, i] of DRAFT.items) { const on = i.node && i.node.isConnected; if (!on && i.area !== "page") { DRAFT.items.delete(k); continue; } const { node, ...it } = i; if (on) it.value = draftValue(node); if ((it.area === "ask" || it.area === "bug") && !it.value) continue; items.push(it); }
   const tabs = [...app().querySelectorAll(".tabs button[aria-pressed=true]")].map(b => b.textContent.trim());                /* the tabs that were open */
-  return { page: location.hash || "#/", items, chat: chat || [], tabs };
+  const own = DRAFT.own && DRAFT.own.dirty && DRAFT.own.box.isConnected ? DRAFT.own.get() : null;
+  return { page: location.hash || "#/", items, chat: chat || [], tabs, own };
 }
 async function draftSend(chat, get = fetch) {
-  clearTimeout(DRAFT.timer); const b = draftBody(chat), any = b.items.length || b.chat.length; if (!WEB.web || (!any && !DRAFT.sent)) return false;
+  clearTimeout(DRAFT.timer); const b = draftBody(chat), any = b.items.length || b.chat.length || b.own; if (!WEB.web || (!any && !DRAFT.sent)) return false;
   const r = await get("/api/web/draft", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b), keepalive: b.items.length < 40 && JSON.stringify(b).length < 60000 }); if (!r.ok) throw new Error("not kept"); DRAFT.sent = !!any; return !!any;
 }
 for (const w of ["input", "change"]) document.addEventListener(w, e => { if (e.isTrusted && e.target instanceof Element) draftNote(e.target); }, true);
-addEventListener("hashchange", () => { if (DRAFT.putting) return; for (const [k, i] of DRAFT.items) if (i.area === "page") DRAFT.items.delete(k); draftSend().catch(() => {}); });
+addEventListener("hashchange", () => { if (DRAFT.putting) return; DRAFT.own = null; for (const [k, i] of DRAFT.items) if (i.area === "page") DRAFT.items.delete(k); draftSend().catch(() => {}); });
 document.addEventListener("visibilitychange", () => { if (document.hidden && DRAFT.items.size) draftSend().catch(() => {}); });
 /* back after a sign-in or a reload: true when there is something to put back, and the page it belongs to is now the one in the address */
 async function draftBack() {
   let from = false; try { from = sessionStorage.getItem("sb-back") === "1"; sessionStorage.removeItem("sb-back"); } catch (e) { /* storage is off */ }
   const nav = performance.getEntriesByType("navigation")[0], again = nav && nav.type === "reload"; if (!WEB.web || WEB.viewing || !(from || again)) return null;
-  const d = await api.get("/api/web/draft").catch(() => null); if (!d || !(d.items || []).length && !(d.chat || []).length || Date.now() / 1000 - d.at > 14 * 86400) return null;
+  const d = await api.get("/api/web/draft").catch(() => null); if (!d || !(d.items || []).length && !(d.chat || []).length && !d.own || Date.now() / 1000 - d.at > 14 * 86400) return null;
   if (!from && d.page !== (location.hash || "#/")) return null;
   if (d.chat && d.chat.length && !ASK.msgs.length) { ASK.msgs = d.chat; askSave(); }
-  DRAFT.putting = true; DRAFT.sent = true; if (d.items.length && d.page !== (location.hash || "#/")) history.replaceState(null, "", "/" + d.page);
-  try { if (d.items.length) sessionStorage.removeItem("sb-open"); } catch (e) { /* storage is off */ }
+  DRAFT.putting = true; DRAFT.sent = true; if ((d.items.length || d.own) && d.page !== (location.hash || "#/")) history.replaceState(null, "", "/" + d.page);
+  try { if (d.items.length || d.own) sessionStorage.removeItem("sb-open"); } catch (e) { /* storage is off */ }
   return d;
 }
 async function draftPut(d) {
@@ -820,6 +824,7 @@ async function draftPut(d) {
       for (const i of [...left].sort((a, b) => (b.tag === "select") - (a.tag === "select"))) { const e = find(i); if (!e || e.disabled || i.tag === "select" && ![...e.options].some(o => o.value === i.value)) continue; if (draftValue(e) !== i.value) set(e, i); did.set(i, e); left.delete(i); if (i.tag === "select") break; }
       await wait(left.size ? 180 : 0);
     }
+    if (d.own) { for (let n = 0; n < 20 && !(DRAFT.own && DRAFT.own.box.isConnected); n++) await wait(150); await wait(900); if (DRAFT.own) { DRAFT.own.set(d.own); DRAFT.own.dirty = true; did.set({ area: "none" }, null); } }
     await wait(900); for (const [i] of did) { const e = find(i); if (e && draftValue(e) !== i.value) set(e, i); if (e) draftNote(e); }
   } finally { DRAFT.putting = false; }
   lost.push(...[...left].filter(i => typeof i.value === "string" && i.value.trim() && i.tag !== "select"));
@@ -1782,11 +1787,43 @@ async function budgetPanel(box) {
   const pace = Object.fromEntries(["lean", "base", "conservative"].map(k => [k, num(BUDGET_OPTS.pages_per_day[k], `Pages a day, ${k}`, 70, 0.25)]));
   const fringe = num("", "Payroll load %", 90), bg = num("", "Background artists a day", 90, 1), vfx = num("", "VFX shots", 90, 1);
   let state = { overrides: {}, cast: {}, useOrder: "first" }, RUNREC = null;
+  /* 2.4.11 (Jon, 23 Dec: "account for more than one location country city, state region"): the other places a film shoots in, and which of the
+     script's own locations are shot in each. Everything not chosen stays in the main place. */
+  let places = [], SITES = [];
+  const city = el("input", { type: "text", "aria-label": "Main city or area", placeholder: "Optional", maxlength: 60, style: "width:170px" });
+  const placeBox = el("div", { class: "places" });
+  const placeName = p => [p.city || p.region, p.jurisdiction].filter(Boolean).join(", ");
+  const drawPlaces = () => {
+    const options = j => ((BUDGET_OPTS.jurisdictions.find(x => x.jurisdiction === j) || {}).regions || []);
+    const row = (p, i) => {
+      const r = el("select", { "aria-label": `Region, place ${i + 2}` });
+      const fill = () => put(r, options(p.jurisdiction).map(x => el("option", { value: x, selected: x === p.region }, x)));
+      fill(); r.addEventListener("change", () => { p.region = r.value; drawPlaces(); });
+      const c = el("select", { "aria-label": `Country, place ${i + 2}`, onchange: ev => { p.jurisdiction = ev.currentTarget.value; p.region = options(p.jurisdiction)[0] || ""; drawPlaces(); } },
+        BUDGET_OPTS.jurisdictions.map(j => el("option", { value: j.jurisdiction, selected: j.jurisdiction === p.jurisdiction }, `${j.jurisdiction} (${j.currency})`)));
+      const t = el("input", { type: "text", "aria-label": `City or area, place ${i + 2}`, placeholder: "Optional", maxlength: 60, value: p.city || "", style: "width:170px", onchange: ev => { p.city = ev.currentTarget.value.trim(); drawPlaces(); } });
+      const load = num(p.fringe_pct, `Payroll load %, place ${i + 2}`, 90); load.addEventListener("change", () => { p.fringe_pct = load.value === "" ? null : Number(load.value); });
+      return el("div", { class: "row", style: "align-items:flex-end;margin-top:10px" }, f("Country", c), f("Region", r), f("City or area", t), f("Payroll load %", load),
+        el("button", { type: "button", class: "btn quiet sm", onclick: () => { places.splice(i, 1); drawPlaces(); draftOwn(); } }, icon("x"), "Remove"));
+    };
+    const where = s => places.findIndex(p => (p.sites || []).includes(s));
+    const set = (s, i) => { places.forEach(p => { p.sites = (p.sites || []).filter(x => x !== s); }); if (i >= 0) places[i].sites.push(s); };
+    put(placeBox, places.map(row),
+      places.length && SITES.length ? el("div", { class: "card flush", style: "margin-top:14px" }, table(["Location in the script", "#Scenes", "#Pages", "Shot in"], SITES.map(s => el("tr", {},
+        el("td", {}, s.site), el("td", { class: "num" }, s.scenes), el("td", { class: "num" }, s.pages),
+        el("td", {}, el("select", { "aria-label": `Where ${s.site} is shot`, onchange: ev => set(s.site, Number(ev.currentTarget.value)) },
+          el("option", { value: -1 }, placeName({ city: city.value.trim(), region: reg.value, jurisdiction: jur.value }) + " (main)"),
+          places.map((p, i) => el("option", { value: i, selected: where(s.site) === i }, placeName(p))))))))) : null,
+      el("div", { class: "row", style: "margin-top:12px" }, el("button", { type: "button", class: "btn sm", onclick: () => { const j = jur.value; places.push({ jurisdiction: j, region: options(j)[0] || "", city: "", fringe_pct: null, sites: [] }); drawPlaces(); draftOwn(); } }, "Add another place"),
+        el("span", { class: "muted small" }, places.length ? "Choose where each location is shot, then build." : "Shooting in more than one country, region or city? Add each one.")));
+  };
+  [jur, reg, city].forEach(n => n.addEventListener("change", () => drawPlaces()));
+  DRAFT.own = { box: placeBox, dirty: false, get: () => ({ places }), set: d => { places = (d.places || []).map(p => ({ ...p, sites: [...(p.sites || [])] })); drawPlaces(); } };
   const out = el("div", { style: "margin-top:22px" }), elBox = el("div", {});
   const settings = () => ({ tool: "schedule", run_id: pick.value, jurisdiction: jur.value, region: reg.value, tier: Number(tier.value),
     pages_per_day: Object.fromEntries(Object.entries(pace).map(([k, i]) => [k, Number(i.value) || BUDGET_OPTS.pages_per_day[k]])),
     inputs: { fringe_pct: fringe.value === "" ? null : Number(fringe.value), background_per_day: bg.value === "" ? null : Number(bg.value),
-      vfx_shots: vfx.value === "" ? null : Number(vfx.value), overrides: state.overrides, cast: state.cast }, use_order: state.useOrder || "first" });
+      vfx_shots: vfx.value === "" ? null : Number(vfx.value), city: city.value.trim() || null, overrides: state.overrides, cast: state.cast }, use_order: state.useOrder || "first", places });
   const go = async btn => {
     if (btn) btn.disabled = true;
     put(out, el("div", { class: "clapper" }));
@@ -1797,15 +1834,17 @@ async function budgetPanel(box) {
   const restore = async () => {
     BUDGET_RUN = pick.value;
     const r = await api.get(`/api/runs/schedule/${pick.value}`).catch(() => null);
-    RUNREC = r;
+    RUNREC = r; places = []; city.value = "";
+    SITES = (await api.get(`/api/tools/schedule/sites?run_id=${encodeURIComponent(pick.value)}`).catch(() => ({ sites: [] }))).sites;
     put(elBox, r ? elementsBox(r, () => restore()) : null);
     const res = r && r.outputs && r.outputs.budget;
-    if (!res) { state = { overrides: {}, cast: {}, useOrder: "first" }; return put(out, el("p", { class: "muted" }, "No budget yet for this script. Choose the settings and press Build.")); }
+    if (!res) { state = { overrides: {}, cast: {}, useOrder: "first" }; drawPlaces(); return put(out, el("p", { class: "muted" }, "No budget yet for this script. Choose the settings and press Build.")); }
     const st = res.settings || {}, inp = st.inputs || {};
     if (st.jurisdiction) { jur.value = st.jurisdiction; fillReg(st.region); }
     if (st.tier) tier.value = st.tier;
     Object.entries(st.pages_per_day || {}).forEach(([k, v]) => pace[k] && (pace[k].value = v));
     fringe.value = inp.fringe_pct ?? ""; bg.value = inp.background_per_day ?? ""; vfx.value = inp.vfx_shots ?? "";
+    city.value = inp.city || ""; places = (st.places || []).map(p => ({ ...p, sites: [...(p.sites || [])] })); drawPlaces();
     state = { overrides: inp.overrides || {}, cast: inp.cast || {}, useOrder: st.use_order || (st.use_reasoned ? "reasoned" : "first") };
     render(res);
   };
@@ -1899,6 +1938,10 @@ async function budgetPanel(box) {
       el("p", { class: "muted small", style: "margin:6px 0 0" }, `Lean / base / conservative at ${["lean", "base", "conservative"].map(s => res.pages_per_day[s]).join(" / ")} pages a day. ${[res.jurisdiction, res.region, `crew tier ${res.tier}`].filter(Boolean).join(", ")}. Built ${savedAt(res.built)}.`),
       base.unknown_lines ? el("p", { class: "note PRELIMINARY" }, `PRELIMINARY: ${plural(base.unknown_lines, "line")} can't be priced from a script or The Bridge rate card (fees, negotiated roles, items the card doesn't list). They are not counted as zero. Price them under Lines to price.${base.allowance_lines ? ` ${plural(base.allowance_lines, "of them has", "of them have")} a planning allowance from the card (${money(cur, base.allowance_total)} in all), shown beside the line but kept out of the priced total until you enter a figure.` : ""}`) : el("p", { class: "note PASS" }, "Every line is priced. Still a script-only estimate: confirm with a line producer and production accountant."),
       (res.warnings || []).map(w => el("p", { class: "note " + (/no scenes/i.test(w) ? "FAIL" : "PRELIMINARY") }, w)),
+      (res.places || []).length ? el("div", { class: "card flush full", style: "margin-top:16px" }, el("h2", { style: "padding:20px 20px 0" }, `Where it shoots (${cur})`),
+        table(["Place", "#Shooting days", "#Lean", "#Base", "#Conservative", "#To price"], res.places.map(p => el("tr", {},
+          el("td", {}, el("b", {}, p.label), el("div", { class: "small muted" }, p.main ? "Main budget: also prep, wrap, cast, post and charges" : `Priced in ${p.currency}${p.currency !== cur ? `, converted at ${fmt(p.rate, 3)}` : ""} · ${p.sites.join("; ")}`)),
+          el("td", { class: "num" }, p.days.base), ["lean", "base", "conservative"].map(s => el("td", { class: "num" }, fmt(p.spend[s]))), el("td", { class: "num" }, p.main ? base.unknown_lines - res.places.reduce((n, x) => n + (x.to_price || 0), 0) : p.to_price))))) : null,
       el("div", { class: "row", style: "margin:16px 0 4px" }, el("a", { class: "btn", href: `/api/runs/schedule/${pick.value}/budget.xlsx` }, icon("download"), "Download the workbook (.xlsx)")),
       el("div", { class: "card flush full", style: "margin-top:16px" }, el("h2", { style: "padding:20px 20px 0" }, `Top sheet (${cur})`),
         table(["Account", "Category", "#Lean", "#Base", "#Conservative", "#To price"], catRows)),
@@ -1913,9 +1956,9 @@ async function budgetPanel(box) {
           el("td", { class: "num" }, priceable.has(lineKey(l)) ? priceInputs(l) : el("b", {}, fmt(l.amount))), el("td", {}, el("span", { class: "pill " + BSTATUS[l.status][0] }, BSTATUS[l.status][1])),
           el("td", { class: "small muted" }, [l.basis, l.note].filter(Boolean).join(" · ")))))),
         toPrice.length ? el("div", { class: "row", style: "margin-top:14px" }, el("button", { type: "button", class: "btn primary", onclick: ev => go(ev.currentTarget) }, icon("sparkle"), "Update the budget")) : null), true],
-      [`Stripboard (${res.schedule.base.shoot_days} days)`, d => addKids(d, el("div", { class: "card flush" }, table(["#Day", "D/N", "#Pages", "Scenes", "Locations", "#Moves", "Cast"],
+      [`Stripboard (${res.schedule.base.shoot_days} days)`, d => addKids(d, el("div", { class: "card flush" }, table(["#Day", "D/N", "#Pages", "Scenes", "Locations", "#Moves", "Cast", ...((res.places || []).length ? ["Where"] : [])],
         res.stripboard.map(x => el("tr", {}, el("td", { class: "num" }, x.day), el("td", { class: "small" }, x.night ? "Night" : "Day"), el("td", { class: "num" }, x.pages),
-          el("td", { class: "small" }, x.scenes.join(", ")), el("td", { class: "small" }, x.locations.join("; ")), el("td", { class: "num" }, x.moves), el("td", { class: "small muted" }, x.cast.join(", ")))))),
+          el("td", { class: "small" }, x.scenes.join(", ")), el("td", { class: "small" }, x.locations.join("; ")), el("td", { class: "num" }, x.moves), el("td", { class: "small muted" }, x.cast.join(", ")), (res.places || []).length ? el("td", { class: "small" }, res.places[x.place || 0].label) : null)))),
         el("p", { class: "muted small" }, res.schedule_source === "reasoned" ? "Base case, in the AI's reasoned order (see Shooting order). Check it with the 1st AD before relying on it."
           : res.schedule_source === "optimised" ? "Base case, in the Studio's optimised order (see Shooting order). Check it with the 1st AD before relying on it."
           : "Base case. Day scenes, then night scenes, grouped by site; day and night work never share a day, and a scene that runs over carries on the next day. A first pass for the 1st AD, not a final schedule.")), true],
@@ -1927,7 +1970,8 @@ async function budgetPanel(box) {
           el("ul", { class: "plain small", style: "line-height:1.6" }, res.labour_rules.map(r => el("li", {}, el("b", {}, r.topic), ": ", r.rule || "", r.treatment ? ` (${r.treatment})` : "")))] : null)],
     ]);
   };
-  box.append(el("div", { class: "row", style: "align-items:flex-end" }, f("Script", pick, true), f("Jurisdiction", jur), f("Region", reg), f("Crew rates", tier)),
+  box.append(el("div", { class: "row", style: "align-items:flex-end" }, f("Script", pick, true), f("Country", jur), f("Region", reg), f("City or area", city), f("Crew rates", tier)),
+    placeBox,
     el("div", { class: "row", style: "margin-top:12px;align-items:flex-end" }, f("Pages a day: lean", pace.lean), f("base", pace.base), f("conservative", pace.conservative),
       f("Payroll load %", fringe), f("Background a day", bg), f("VFX shots", vfx),
       el("button", { type: "button", class: "btn primary", onclick: ev => go(ev.currentTarget) }, icon("schedule"), "Build schedule and budget")),

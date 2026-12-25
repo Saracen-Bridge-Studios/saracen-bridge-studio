@@ -4,6 +4,13 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 2.4.11 (25 Dec 2026), shooting in more than one place
+Jon, 23 Dec: "We need to account for more than one location country city, state region for schedule & budgeting".
+- New: add as many countries, regions or cities as the film shoots in, and choose where each of the script's locations is shot. Each place is scheduled as one block. (S-199)
+- New: each place is priced on its own country's rate card for the days shot there, converted into the main budget's currency, and shown on its own row on the page and on a Places sheet in the workbook.
+- Travel, accommodation and per diems, and local prep and wrap, are listed as lines to price for each place, never counted as zero. The plan assumes the crew is hired locally.
+- A film shot in one place gets exactly the same schedule and budget as before.
+
 ## 2.4.10 (25 Dec 2026), nothing you type is lost, and Jon's list
 Tim: "for the auto sign out make sure to save anything if someone is typing into a window ... so it reloads and avoids lost work". Jon's bug reports, 22 Dec.
 - New: what you're typing is saved a second after you pause, and put back when you sign in again or reload, on the page and tab you were on, chat with Jonny included. It's kept in your own folder on the server, not in the browser. Never passwords, keys or anything in Settings; a file you'd chosen has to be chosen again. (S-192)

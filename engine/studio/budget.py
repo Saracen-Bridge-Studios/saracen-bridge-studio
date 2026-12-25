@@ -184,7 +184,7 @@ def scene_eighths(breakdown: dict) -> list[int]:
     return [max(1, round(max(1, s.get("lines") or 0) / total * pages * 8)) for s in scenes]
 
 
-def stripboard(breakdown: dict, pages_per_day: float, order: list[int] | None = None) -> list[dict]:
+def stripboard(breakdown: dict, pages_per_day: float, order: list[int] | None = None, places: list[int] | None = None) -> list[dict]:
     """Day scenes, then night scenes, each in site and set order, packed into shooting days of pages_per_day pages.
     A day never mixes day and night work (turnaround). A scene that runs past the end of a day carries on the next day,
     as a 1st AD splits scenes to fill days, so the day count follows the pace. The company moves this implies are
@@ -202,14 +202,17 @@ def stripboard(breakdown: dict, pages_per_day: float, order: list[int] | None = 
         order = sorted(range(len(scenes)), key=lambda i: (_night(scenes[i].get("time_of_day")),
                                                           site(scenes[i]), (scenes[i].get("location") or "").upper(),
                                                           scenes[i].get("int_ext") or "", i))
+    if places:                                # 2.4.11: each country or region is shot in one block, and a day is in one place
+        order = sorted(order, key=lambda i: places[i])
     days, cur = [], None
     for i in order:
         s, e = scenes[i], lens[i]
+        where = places[i] if places else 0
         night = _night(s.get("time_of_day"))
         loc = site(s)
         while e > 0:
-            if cur is None or cur["night"] != night or cur["eighths"] >= cap:
-                cur = {"night": night, "eighths": 0, "scenes": [], "sites": OrderedDict(), "locations": OrderedDict(), "cast": OrderedDict()}
+            if cur is None or cur["night"] != night or cur["place"] != where or cur["eighths"] >= cap:
+                cur = {"night": night, "place": where, "eighths": 0, "scenes": [], "sites": OrderedDict(), "locations": OrderedDict(), "cast": OrderedDict()}
                 days.append(cur)
             take = min(e, cap - cur["eighths"])
             cur["eighths"] += take
@@ -223,7 +226,7 @@ def stripboard(breakdown: dict, pages_per_day: float, order: list[int] | None = 
     out = []
     for n, d in enumerate(days, 1):
         ie = [" ".join(sorted(v)) for v in d["sites"].values()]
-        out.append({"day": n, "scenes": d["scenes"], "eighths": d["eighths"], "pages": _eighths(d["eighths"]),
+        out.append({"day": n, "place": d["place"], "scenes": d["scenes"], "eighths": d["eighths"], "pages": _eighths(d["eighths"]),
                     "night": d["night"], "sites": list(d["sites"]), "locations": list(d["locations"]), "moves": max(0, len(d["sites"]) - 1),
                     "int_locations": sum(1 for x in ie if "EXT" not in x),
                     "ext_locations": sum(1 for x in ie if "EXT" in x), "cast": list(d["cast"])})
@@ -390,8 +393,9 @@ def _prep_days(rule: tuple, shoot_days: int) -> float:
 
 def build(breakdown: dict, *, jurisdiction: str = "United Kingdom", region: str | None = None, tier: int = 2,
           pages_per_day: dict | None = None, inputs: dict | None = None, elements: dict | None = None,
-          reasoned: dict | None = None) -> dict:
-    """Schedule, day-out-of-days and a lean/base/conservative budget for one script. elements: the script's element
+          reasoned: dict | None = None, places: list[dict] | None = None) -> dict:
+    """Schedule, day-out-of-days and a lean/base/conservative budget for one script. places (2.4.11): the other countries, regions or
+    cities it shoots in, each with the script's sites that are shot there. elements: the script's element
     tagging (elements.tag), when it has been done; it adds the lines stunts, effects, vehicles and the rest drive."""
     inputs = inputs or {}
     tags = {s["scene"]: s for s in (elements or {}).get("scenes") or [] if s.get("tagged")}
@@ -399,7 +403,13 @@ def build(breakdown: dict, *, jurisdiction: str = "United Kingdom", region: str 
     tier = min(4, max(1, int(tier or 2)))
     card = Card(jurisdiction)
     fac = _factors(jurisdiction, region)
-    if reasoned and reasoned.get("days"):
+    others, where, unset = _places(breakdown, places, jurisdiction, fac["region"])
+    if where and reasoned:                    # the chosen order still holds inside each place
+        flat = reasoned.get("order") or [n for d in reasoned["days"] for n in d]
+        boards = {s: stripboard(breakdown, ppd[s], order=flat, places=where) for s in SCENARIOS}
+    elif where:
+        boards = {s: stripboard(breakdown, ppd[s], places=where) for s in SCENARIOS}
+    elif reasoned and reasoned.get("days"):
         # the AI's reasoned order (schedreason, 1.1.6): its own days in the base case; lean and conservative take the
         # same order at their pace
         from .schedreason import _board
@@ -429,9 +439,28 @@ def build(breakdown: dict, *, jurisdiction: str = "United Kingdom", region: str 
             f"have two or more company moves (about {MOVE_HOURS} hours each). Expect more days than the pace gives, or plan to "
             "combine or cheat locations; the conservative case allows for some of this.")
     for s in SCENARIOS:
-        out["budget"][s] = _budget(breakdown, boards[s], dood if s == "base" else day_out_of_days(breakdown, boards[s]),
-                                   card, fac, tier, s, inputs, tags)
+        extra = [l for i, p in enumerate(others, 1) for l in _place_lines(breakdown, [d for d in boards[s] if (d.get("place") or 0) == i], p, card, tier, s, inputs, tags)]
+        out["budget"][s] = _budget(breakdown, [d for d in boards[s] if (d.get("place") or 0) == 0], dood if s == "base" else day_out_of_days(breakdown, boards[s]),
+                                   card, fac, tier, s, inputs, tags, total_days=len(boards[s]), extra=extra)
     out["assumptions"] = _assumptions(ppd, tier, card, fac, inputs)
+    if others:
+        def spend(s, label):
+            return round(sum(l["amount"] or 0 for l in out["budget"][s]["lines"] if l.get("place") == label and l["status"] != "allowance"), 2)
+        out["places"] = [{"label": _place_label(inputs.get("city"), fac["region"], jurisdiction), "main": True, "currency": card.currency,
+                          "days": {s: sum(1 for d in boards[s] if (d.get("place") or 0) == 0) for s in SCENARIOS},
+                          "spend": {s: round(out["budget"][s]["known_total"] - sum(spend(s, p["label"]) for p in others), 2) for s in SCENARIOS}}]
+        for i, p in enumerate(others, 1):
+            out["places"].append({"label": p["label"], "main": False, "currency": p["currency"], "rate": p["rate"](card), "sites": p["sites"],
+                                  "days": {s: sum(1 for d in boards[s] if (d.get("place") or 0) == i) for s in SCENARIOS},
+                                  "spend": {s: spend(s, p["label"]) for s in SCENARIOS},
+                                  "to_price": sum(1 for l in out["budget"]["base"]["lines"] if l.get("place") == p["label"] and (l["amount"] is None or l["status"] == "allowance"))})
+        out["assumptions"].insert(2, "More than one place: " + "; ".join(p["label"] for p in out["places"]) + ". Each place is shot in one block, and no shooting day is split "
+                                  "between places. In each one, the same crew plan is hired locally for its shooting days at that country's rate card and region, with its own "
+                                  "equipment, locations, transport and catering, converted at the reference exchange rates. Main prep and wrap, the cast, post, insurance, bond and "
+                                  "contingency are in the main budget. Travel, accommodation and per diems, and local prep and wrap, are lines to price for each place: they are not "
+                                  "counted as zero. Taking crew with you instead of hiring there changes both sides.")
+    if unset:
+        out["warnings"].append(f"No scenes are set in {', '.join(unset)} yet, so nothing is budgeted there. Choose which of the script's locations are shot there.")
     if reasoned and reasoned.get("days"):
         out["schedule_source"] = "reasoned"
         out["assumptions"][1] = (f"Shooting order: the AI's reasoned order ({reasoned.get('mode', 'deep')} reasoning, {reasoned.get('date', '')}). "
@@ -454,15 +483,80 @@ def build(breakdown: dict, *, jurisdiction: str = "United Kingdom", region: str 
     return out
 
 
+# ------------------------------------------------------------------------------------------------ more than one place (2.4.11)
+# Jon, 23 Dec 2026: "We need to account for more than one location country city, state region for schedule & budgeting".
+def sites(breakdown: dict) -> list[dict]:
+    """The script's own locations, as the schedule groups them, with how much is set in each."""
+    lens, out = scene_eighths(breakdown), OrderedDict()
+    for s, e in zip(breakdown.get("scenes") or [], lens):
+        x = out.setdefault(site(s), {"site": site(s), "scenes": 0, "eighths": 0})
+        x["scenes"] += 1
+        x["eighths"] += e
+    return [x | {"pages": _eighths(x["eighths"])} for x in sorted(out.values(), key=lambda x: -x["eighths"])]
+
+
+def _place_label(city, region, jurisdiction) -> str:
+    near = " ".join(str(city or "").split())[:60] or region or ""
+    return f"{near}, {jurisdiction}" if near and near.casefold() != jurisdiction.casefold() else jurisdiction
+
+
+def _places(breakdown: dict, places, jurisdiction: str, region: str):
+    """(the other places that have scenes, each scene's place: 0 for the main one, the names of places with none)."""
+    here = {x["site"] for x in sites(breakdown)}
+    out, unset, taken, names = [], [], {}, set()
+    for p in places or []:
+        j = p.get("jurisdiction")
+        c, fac = Card(j), _factors(j, p.get("region"))
+        label = base = _place_label(p.get("city"), fac["region"], j)
+        n = 2
+        while label in names:
+            label, n = f"{base} ({n})", n + 1
+        names.add(label)
+        mine = [s for s in dict.fromkeys(p.get("sites") or []) if s in here and s not in taken]
+        if not mine:
+            unset.append(label)
+            continue
+        out.append({"label": label, "card": c, "fac": fac, "currency": c.currency, "sites": mine, "fringe_pct": p.get("fringe_pct"),
+                    "rate": lambda main, cur=c.currency: main.in_local(1.0, cur)})
+        taken.update({s: len(out) for s in mine})
+    return out, [taken.get(site(s), 0) for s in breakdown.get("scenes") or []] if out else None, unset
+
+
+def _place_lines(breakdown: dict, board: list[dict], p: dict, main: "Card", tier: int, scenario: str, inputs: dict, tags: dict) -> list[dict]:
+    """What one more place adds to the budget, in the main currency."""
+    k = p["rate"](main)
+    crew = [c | {"weekly": _f(c.get("weekly")) / k} if k and _f(c.get("weekly")) is not None else c for c in inputs.get("crew") or []]
+    lines = _budget(breakdown, board, [], p["card"], p["fac"], tier, scenario,
+                    {"crew": crew, "background_per_day": inputs.get("background_per_day"), "fringe_pct": p["fringe_pct"]}, tags, ground=True)
+    for l in lines:
+        l.update(description=f"{l['description']} · {p['label']}", place=p["label"], payroll=False)
+        if p["currency"] != main.currency:
+            if k is None:
+                l.update(amount=None, rate=None, status="unknown", note=f"no exchange rate from {p['currency']}: enter the amount")
+                continue
+            l["amount"] = None if l["amount"] is None else round(l["amount"] * k, 2)
+            if l["account"] == "7999":
+                l["qty"] = None if l["qty"] is None else round(l["qty"] * k, 2)
+            elif l["rate"] is not None:
+                l["rate"] = round(l["rate"] * k, 2)
+            if l["amount"] is not None:
+                l["basis"] = f"{l['basis']}, from {p['currency']} at {k:.4g}"
+    for code, what in (("3901", "Travel, accommodation and per diems"), ("2001", "Local prep and wrap, or a local production company")):
+        lines.append(_line(code, f"{what} · {p['label']}", None, status="unknown", note="Enter an allowance (0 if none).") | {"place": p["label"]})
+    return lines
+
+
 def _budget(breakdown: dict, board: list[dict], dood: list[dict], card: Card, fac: dict, tier: int, scenario: str, inputs: dict,
-            tags: dict | None = None) -> dict:
+            tags: dict | None = None, *, total_days: int | None = None, extra: list[dict] | None = None, ground: bool = False):
+    """The budget for the main place. ground (2.4.11): only what is hired and spent on the ground for one more place's shooting days, as lines."""
     lines: list[dict] = []
     tags = tags or {}
     days = len(board)
-    shoot_weeks = days / WEEK
+    film_days = total_days if total_days is not None else days
+    shoot_weeks = film_days / WEEK
     fees = inputs.get("fees") or {}
     # ---- above the line: producer inputs
-    for code, key, label in (("1101", "script", "Script and rights"), ("1201", "producers", "Producers"),
+    for code, key, label in () if ground else (("1101", "script", "Script and rights"), ("1201", "producers", "Producers"),
                              ("1301", "director", "Director"), ("1420", "casting", "Casting director")):
         v = _f(fees.get(key))
         lines.append(_line(code, label, v, status="input" if v is not None else "unknown", basis="producer input",
@@ -528,8 +622,10 @@ def _budget(breakdown: dict, board: list[dict], dood: list[dict], card: Card, fa
         n = int(o.get("count") if o.get("count") not in (None, "") else count)
         if n <= 0:
             continue
-        prep = _f(o.get("prep_days")) if o.get("prep_days") not in (None, "") else _prep_days(prep_rule, days)
+        prep = _f(o.get("prep_days")) if o.get("prep_days") not in (None, "") else _prep_days(prep_rule, film_days)
         wrp = _f(o.get("wrap_days")) if o.get("wrap_days") not in (None, "") else wrap
+        if ground:
+            prep = wrp = 0.0
         weeks = (prep + days + wrp) / WEEK
         heads += n
         max_prep, max_wrap = max(max_prep, prep), max(max_wrap, wrp)
@@ -550,7 +646,7 @@ def _budget(breakdown: dict, board: list[dict], dood: list[dict], card: Card, fa
                                 "; negotiated: enter the weekly fee" if r else "; no rate: enter the weekly fee"), payroll=True))
     # ---- post labour
     edit_weeks = shoot_weeks + EDIT_WEEKS_AFTER_WRAP
-    for key, names, count, code, wk, src in POST_CREW:
+    for key, names, count, code, wk, src in () if ground else POST_CREW:
         weeks = edit_weeks if wk == "edit" else wk
         r = card.role(names)
         rate, basis = card.week(r, tier, scenario) if r else (None, f"not on The Bridge {card.j} card")
@@ -562,8 +658,10 @@ def _budget(breakdown: dict, board: list[dict], dood: list[dict], card: Card, fa
     cast_per_day = sum(len(d["cast"]) for d in board) / max(1, days)
     persons = heads + cast_per_day + (bg or 0) + EXTRA_HEADS
     qty_of = {"shoot_days": days, "loc_int": sum(d["int_locations"] for d in board), "loc_ext": sum(d["ext_locations"] for d in board),
-              "total_weeks": (max_prep + days + max_wrap) / WEEK, "edit_weeks": edit_weeks, "catering": persons * days}
+              "total_weeks": (max_prep + film_days + max_wrap) / WEEK, "edit_weeks": edit_weeks, "catering": persons * days}
     for key, code, pats, units, q, src in NON_LABOUR:
+        if ground and q not in ("shoot_days", "loc_int", "loc_ext", "walkies", "catering") and not key.startswith("Crew vans"):
+            continue
         r = card.item(pats, units)
         if key == "Lens package" and (not r or "lens" in (card.item(NON_LABOUR[0][2], ("day",)) or {}).get("item", "").lower()):
             continue                                      # the camera package already includes lenses
@@ -600,7 +698,9 @@ def _budget(breakdown: dict, board: list[dict], dood: list[dict], card: Card, fa
     if vfx in (None, "") and tags:
         est = sum((t.get("vfx_shots") or 0) for t in tags.values())
         vfx = est if est or not any(t.get("vfx") for t in tags.values()) else None
-    if vfx in (None, ""):
+    if ground:
+        pass
+    elif vfx in (None, ""):
         lines.append(_line("4641", "VFX shots", None, status="unknown", note="Enter the shot count (0 if none)."))
     elif int(vfx) > 0:
         r = card.item([r"standard vfx|2d compositing|routine"], ("shot",))
@@ -608,11 +708,12 @@ def _budget(breakdown: dict, board: list[dict], dood: list[dict], card: Card, fa
         lines.append(_line("4641", f"VFX shots ({int(vfx)})", rate * int(vfx) if rate else None, status="benchmark" if rate else "unknown",
                            qty=int(vfx), unit="shot", rate=rate, basis=f"rate card: {r['item']}" if r else "", source=(r or {}).get("source_file", "")))
     lines += _element_lines(board, tags, card, fac, tier, scenario)
-    for code, key, label in (("5101", "music", "Music: composer and licences"), ("3901", "travel", "Travel and accommodation"),
+    for code, key, label in () if ground else (("5101", "music", "Music: composer and licences"), ("3901", "travel", "Travel and accommodation"),
                              ("7005", "legal", "Legal, accounting and audit")):
         v = _f(fees.get(key))
         lines.append(_line(code, label, v, status="input" if v is not None else "unknown", basis="producer input",
                            note="" if v is not None else "Enter an allowance (0 if none)."))
+    lines += extra or []
     # ---- producer overrides: any line's amount, keyed "account|description"
     over = inputs.get("overrides") or {}
     for l in lines:
@@ -633,6 +734,8 @@ def _budget(breakdown: dict, board: list[dict], dood: list[dict], card: Card, fa
     else:
         lines.append(_line("7999", "Fringes on crew payroll", None, status="unknown", qty=round(payroll, 2), unit="payroll",
                            note="Enter the payroll load % (employer taxes, holiday, pension) for this jurisdiction."))
+    if ground:
+        return lines
     known_direct = sum(l["amount"] or 0 for l in lines if l["status"] != "allowance" and (l["phase"] in ("Above the Line", "Production", "Post Production", "Other") or l["account"] == "7999"))
     ins = card.pct(r"production (package|insurance)|insurance package")
     if ins:
@@ -664,7 +767,7 @@ def _budget(breakdown: dict, board: list[dict], dood: list[dict], card: Card, fa
     unknown = [l for l in lines if l["amount"] is None or l["status"] == "allowance"]
     total = sum(p["known"] for p in phases.values())
     allow = [l for l in lines if l["status"] == "allowance"]
-    return {"shoot_days": days, "lines": lines, "phases": phases, "categories": list(cats.values()), "known_total": round(total, 2),
+    return {"shoot_days": film_days, "lines": lines, "phases": phases, "categories": list(cats.values()), "known_total": round(total, 2),
             "allowance_total": round(sum(l["amount"] for l in allow), 2), "allowance_lines": len(allow),
             "unknown_lines": len(unknown), "status": "PRELIMINARY" if unknown else "COMPLETE (rate-card)",
             "headcount": heads, "edit_weeks": round(edit_weeks, 2)}
@@ -853,7 +956,8 @@ def workbook(title: str, res: dict, elements: dict | None = None) -> bytes:
     top.append([f"{title}: preliminary schedule and budget"])
     top["A1"].font = Font(name="Arial", bold=True, size=14)
     b = res["budget"]
-    meta = [("Jurisdiction", f"{res['jurisdiction']} · {res.get('region') or ''}"), ("Currency", cur),
+    names = [p["label"] for p in res.get("places") or []]
+    meta = [("Jurisdiction", "; ".join(names) if names else f"{res['jurisdiction']} · {res.get('region') or ''}"), ("Currency", cur),
             ("Crew experience tier", res.get("tier")), ("Shooting days (lean / base / conservative)",
              " / ".join(str(res["schedule"][s]["shoot_days"]) for s in SCENARIOS)),
             ("Pages a day (lean / base / conservative)", " / ".join(f"{res['pages_per_day'][s]:g}" for s in SCENARIOS)),
@@ -885,10 +989,10 @@ def workbook(title: str, res: dict, elements: dict | None = None) -> bytes:
 
     # stripboard and day-out-of-days (base case)
     sb = wb.create_sheet("Stripboard (base)")
-    sheet(sb, ["Day", "Day / night", "Pages", "Scenes", "Locations", "Company moves", "Cast"], [7, 11, 9, 24, 50, 10, 60])
+    sheet(sb, ["Day", "Day / night", "Pages", "Scenes", "Locations", "Company moves", "Cast"] + (["Where"] if names else []), [7, 11, 9, 24, 50, 10, 60] + ([30] if names else []))
     for d in res["stripboard"]:
         sb.append([d["day"], "Night" if d["night"] else "Day", d["pages"], ", ".join(map(str, d["scenes"])), "; ".join(d["locations"]),
-                   d["moves"], ", ".join(d["cast"])])
+                   d["moves"], ", ".join(d["cast"])] + ([names[d.get("place") or 0]] if names else []))
     dd = wb.create_sheet("Day out of days")
     sheet(dd, ["Character", "Work days", "First day", "Last day", "Hold days", "Days"], [28, 10, 10, 10, 10, 60])
     for c in res["dood"]:
@@ -906,6 +1010,16 @@ def workbook(title: str, res: dict, elements: dict | None = None) -> bytes:
         for r in res["labour_rules"]:
             asm.append([f"{r['topic']}: {r['rule'] or ''} {r['treatment'] or ''}".strip()])
     sheets = [sb, dd, asm]
+    if names:
+        pl = wb.create_sheet("Places", 1)
+        sheet(pl, ["Place", "Its currency", "Rate to the budget's", "Days (lean)", "Days (base)", "Days (conservative)", f"Lean ({cur})", f"Base ({cur})",
+                   f"Conservative ({cur})", "Lines to price", "Script locations shot there"], [34, 12, 12, 11, 11, 14, 16, 16, 18, 10, 70])
+        for p in res["places"]:
+            pl.append([p["label"] + (" (main: also prep, cast, post and charges)" if p["main"] else ""), p["currency"], None if p["main"] else p["rate"], *(p["days"][s] for s in SCENARIOS),
+                       *(p["spend"][s] for s in SCENARIOS), p.get("to_price"), "; ".join(p.get("sites") or [])])
+            for c in pl[pl.max_row][6:9]:
+                c.number_format = money
+        sheets.append(pl)
     if elements and elements.get("scenes"):              # 1.0.8: the element tagging the element lines come from
         from . import elements as el_mod
         el_ws = wb.create_sheet("Elements", 3)

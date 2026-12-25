@@ -24,7 +24,7 @@ from . import web
 from . import work
 from . import agents, agreement, assist, bfi, bfiread, brandspot, budget, bugs, casting, coverage, estimates, schedreason, sales, fetch, finance, greenlight, incentive, jobs, keys, knowledge, llm, lookbook, lookups, ocr, producerfee, refdata, script, store, termsheet
 
-VERSION = "2.4.10"
+VERSION = "2.4.11"
 UI_DIR = refdata.app_root() / "ui"
 CATALOG = json.loads((refdata.app_root() / "tools" / "catalog.json").read_text(encoding="utf-8"))
 GENRES = json.loads((refdata.app_root() / "tools" / "genres.json").read_text(encoding="utf-8"))   # Tim's list (1.1.2)
@@ -1048,6 +1048,16 @@ def budget_options():
                      for k, _, n, code, prep, wrap, src in budget.CREW]}
 
 
+@app.get("/api/tools/schedule/sites")
+def budget_sites(run_id: str, tool: str = "schedule"):
+    """The script's locations, to say which country or city each is shot in (2.4.11)."""
+    try:
+        b = (fresh_breakdown(tool, run_id).get("outputs") or {}).get("breakdown")
+    except (FileNotFoundError, KeyError) as e:
+        raise HTTPException(404, "That script is no longer in the Library.") from e
+    return {"sites": budget.sites(b) if isinstance(b, dict) else []}
+
+
 @app.post("/api/tools/schedule/budget")
 def budget_build(body: dict = Body(...)):
     """Schedule, day-out-of-days and a lean / base / conservative budget for a script already in the Library. The
@@ -1065,6 +1075,9 @@ def budget_build(body: dict = Body(...)):
     known = {j["jurisdiction"] for j in budget.jurisdictions()}
     if body.get("jurisdiction") not in known:
         raise HTTPException(400, f"Pick a jurisdiction from the list ({len(known)} have The Bridge rate cards).")
+    places = [p for p in body.get("places") or [] if isinstance(p, dict)][:12]
+    if any(p.get("jurisdiction") not in known for p in places):
+        raise HTTPException(400, "Pick a country from the list for every place.")
     use = body.get("use_order") or ("reasoned" if body.get("use_reasoned") else "first")
     outs = rec.get("outputs") or {}
     reasoned = outs.get("schedule_reasoned") if use == "reasoned" else outs.get("schedule_optimised") if use == "optimised" else None
@@ -1075,8 +1088,8 @@ def budget_build(body: dict = Body(...)):
     res = budget.build(b, jurisdiction=body["jurisdiction"], region=body.get("region"), tier=body.get("tier") or 2,
                        pages_per_day=body.get("pages_per_day"), inputs=body.get("inputs") or {},
                        elements=(rec.get("outputs") or {}).get("elements") if body.get("use_elements", True) else None,
-                       reasoned=reasoned)
-    res["settings"] = {k: body.get(k) for k in ("jurisdiction", "region", "tier", "pages_per_day", "inputs")}
+                       reasoned=reasoned, places=places)
+    res["settings"] = {k: body.get(k) for k in ("jurisdiction", "region", "tier", "pages_per_day", "inputs")} | {"places": places}
     res["settings"]["use_order"] = use if reasoned else "first"
     res["settings"]["use_reasoned"] = bool(reasoned) and use == "reasoned"
     res["built"] = time.strftime("%Y-%m-%d %H:%M:%S")

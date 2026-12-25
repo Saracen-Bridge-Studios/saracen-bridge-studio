@@ -41,11 +41,12 @@ def save_draft(d: dict) -> dict:
     chat = [m for m in (d.get("chat") or []) if isinstance(m, dict)][-30:]
     f: Path = store.home() / "draft.json"
     with _lock:
-        if not items and not chat:
+        own = d.get("own") if isinstance(d.get("own"), dict) else None
+        if not items and not chat and not own:
             f.unlink(missing_ok=True)
             return {"saved": 0}
         page = str(d.get("page") or "")[:300]
-        text = json.dumps({"page": page if page.startswith("#/") else "#/", "items": items, "chat": chat, "tabs": [str(t)[:80] for t in (d.get("tabs") or [])][:20], "at": time.time()}, ensure_ascii=False)
+        text = json.dumps({"page": page if page.startswith("#/") else "#/", "items": items, "chat": chat, "own": own, "tabs": [str(t)[:80] for t in (d.get("tabs") or [])][:20], "at": time.time()}, ensure_ascii=False)
         if len(text.encode("utf-8")) > MAX_BYTES:
             raise WorkError(413, "That's too much typing to keep for later.")
         store.write_whole(f, text)
