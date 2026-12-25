@@ -4,6 +4,10 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 2.4.13 (25 Dec 2026), the emblem in your colours
+Tim: "on the saracen brige logo button in the upper left ofd the working page have it stgill there but chaneg colors to match the theme color choice".
+- New: the bridge emblem is back at the top left of every page, above "The Bridge", in the colours of the theme you pick. (S-202)
+
 ## 2.4.12 (25 Dec 2026), pick your colours at the gate
 Tim: "also have the theme color choice on the log screen as well".
 - New: a Theme button at the top right of the sign-in page, with the same eight themes. The gate, the pass and Jonny change as you pick, and the Studio opens in the same colours. (S-200)

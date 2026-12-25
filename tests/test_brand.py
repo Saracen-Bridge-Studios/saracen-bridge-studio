@@ -48,3 +48,13 @@ def test_jonny_the_ai_and_the_databases_use_it(monkeypatch):
         pass
     assert seen["system"] == "You work for The Bridge." and "SARACEN BRIDGE" in seen["user"]      # a script is never touched
     assert not refdata.rows("SELECT analyst FROM talent_directors WHERE analyst LIKE '%x%'") and refdata.rows("SELECT analyst FROM talent_directors LIMIT 1")[0]["analyst"] == "The Bridge"
+
+
+def test_the_emblem_takes_the_themes_colours():
+    """S-202 (Tim, 25 Dec 2026): the emblem is at the top left, and its colour is the theme's, never written in."""
+    from pathlib import Path
+    ui = Path(__file__).resolve().parents[1] / "ui"
+    assert 'class="emblem"' in (ui / "index.html").read_text(encoding="utf-8")
+    css = (ui / "studio.css").read_text(encoding="utf-8")
+    assert ".emblem { display: block; height: 48px; background: var(--gold-metal);" in css
+    assert "fill=" not in (ui / "brand" / "emblem.svg").read_text(encoding="utf-8")
