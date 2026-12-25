@@ -4,6 +4,11 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 2.4.12 (25 Dec 2026), pick your colours at the gate
+Tim: "also have the theme color choice on the log screen as well".
+- New: a Theme button at the top right of the sign-in page, with the same eight themes. The gate, the pass and Jonny change as you pick, and the Studio opens in the same colours. (S-200)
+- New: a Bug list button in the top bar, for Tim and Jon only, headed "For Jon and Tim's eyes only". Open reports come first; patched ones are crossed out. Tick one to cross it out. Tim: "for admin like jon and i have a botton on the top right that shows bug report items anbd have a mark through them if they are patched". (S-201)
+
 ## 2.4.11 (25 Dec 2026), shooting in more than one place
 Jon, 23 Dec: "We need to account for more than one location country city, state region for schedule & budgeting".
 - New: add as many countries, regions or cities as the film shoots in, and choose where each of the script's locations is shot. Each place is scheduled as one block. (S-199)

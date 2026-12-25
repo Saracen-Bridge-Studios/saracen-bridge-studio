@@ -919,6 +919,7 @@ function topbar(crumbs) {
     el("div", { class: "top-actions" },
       el("button", { type: "button", class: "theme-btn", onclick: themeMenu, title: "Theme", "aria-label": "Theme", "aria-expanded": "false" }, el("span", { class: "theme-dot", "aria-hidden": "true" }), el("span", {}, "Theme")),
       el("button", { type: "button", class: "bug-btn", onclick: reportBug, title: `Report a bug on this page (${crumbs[crumbs.length - 1]})`, "aria-label": "Report a bug on this page" }, icon("bug"), el("span", {}, "Report a bug")),
+      WEB.web && seesBugs() ? el("button", { type: "button", class: "bug-btn bug-list-btn", onclick: bugMenu, title: "Bug list, for Jon and Tim's eyes only", "aria-label": "Bug list", "aria-expanded": "false" }, icon("check"), el("span", {}, "Bug list"), BUGS_OPEN ? el("b", { class: "bug-n" }, BUGS_OPEN) : null) : null,
       el("a", { class: "icon-btn", href: "#/work", title: JOBS_ACTIVE ? `${plural(JOBS_ACTIVE, "AI job")} running or waiting. Open to see or stop them.` : "AI work", "aria-label": "AI work" }, icon("reel"), JOBS_ACTIVE ? el("span", { class: "badge" }, JOBS_ACTIVE) : null),
       el("a", { class: "icon-btn", href: "#/library", title: "Library", "aria-label": "Library" }, icon("library")),
       el("a", { class: "icon-btn", href: "#/settings", title: "Settings", "aria-label": "Settings" }, icon("settings"))));
@@ -3405,6 +3406,7 @@ const seesBugs = () => !WEB.web || (WEB.user || {}).role === "admin";
 async function countBugs() {
   if (!seesBugs()) return;
   try { BUGS_OPEN = (await api.get("/api/web/bugs")).open; } catch (e) { return; }
+  const q = document.querySelector(".bug-list-btn"); if (q) { q.querySelector(".bug-n")?.remove(); if (BUGS_OPEN) q.append(el("b", { class: "bug-n" }, BUGS_OPEN)); }
   const a = document.querySelector('nav a[href="#/bugs"]'); if (!a) return;
   a.querySelector(".n")?.remove(); if (BUGS_OPEN) a.append(el("span", { class: "n" }, BUGS_OPEN));
 }
@@ -3476,6 +3478,28 @@ function reportBug(pre) {
   document.addEventListener("keydown", onKey, true);
   drawShots(); document.body.append(scrim); text.focus();
   if (filled) { const i = text.value.indexOf(filled.at) + filled.at.length; text.setSelectionRange(i, i); text.scrollTop = 0; }
+}
+/* 2.4.12 (Tim, 25 Dec 2026: "for admin like jon and i have a botton on the top right that shows bug report items anbd have a mark through them
+   if they are patched  prefece with for jon and tims eye only"). Only an admin's page draws it, and the server gives a member only their own. */
+async function bugMenu(e) {
+  const btn = e.currentTarget, old = document.querySelector(".bug-pop"); if (old) return old.shut();
+  const list = el("div", { class: "bug-items" }, el("p", { class: "muted small" }, "Loading…")), z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--uiz")) || 1, b = btn.getBoundingClientRect();
+  const pop = el("div", { class: "theme-pop bug-pop", role: "dialog", "aria-label": "Bug list", tabindex: -1 }, el("p", { class: "bug-eyes" }, "For Jon and Tim's eyes only"), list, el("a", { class: "bug-all", href: "#/bugs" }, "Open the full reports"));
+  document.body.append(pop); pop.style.top = `${Math.round(b.bottom / z + 8)}px`; pop.style.left = `${Math.round(Math.max(8, Math.min(b.right / z - pop.offsetWidth, innerWidth / z - pop.offsetWidth - 8)))}px`;
+  const away = ev => { if (!pop.contains(ev.target) && !btn.contains(ev.target)) pop.shut(); }, key = ev => { if (ev.key === "Escape") { ev.stopPropagation(); pop.shut(); btn.focus(); } }, gone = () => pop.shut();
+  pop.shut = () => { pop.remove(); btn.setAttribute("aria-expanded", "false"); removeEventListener("pointerdown", away, true); removeEventListener("keydown", key, true); removeEventListener("hashchange", gone); removeEventListener("resize", gone); };
+  addEventListener("pointerdown", away, true); addEventListener("keydown", key, true); addEventListener("hashchange", gone); addEventListener("resize", gone); btn.setAttribute("aria-expanded", "true"); pop.focus();
+  let rows; try { rows = (await api.get("/api/web/bugs")).reports; } catch (err) { return put(list, el("p", { class: "small warn-text" }, err.message)); }
+  const draw = () => put(list, rows.length ? [...rows.filter(x => x.status !== "fixed"), ...rows.filter(x => x.status === "fixed")].map(x => {
+    const done = x.status === "fixed";
+    const tick = el("input", { type: "checkbox", checked: done, "aria-label": `Patched: ${x.text.slice(0, 80)}`, onchange: async () => {
+      tick.disabled = true;
+      try { Object.assign(x, await api.put(`/api/web/bugs/${x.id}`, { status: done ? "open" : "fixed" })); countBugs(); } catch (err) { toast("bad", "Couldn't change it", err.message); }
+      draw(); } });
+    return el("label", { class: "bug-item" + (done ? " done" : "") }, tick, el("span", {}, el("span", { class: "bug-what" }, x.text.replace(/\s+/g, " ").slice(0, 220)),
+      el("small", {}, [x.name || x.email, x.page, done ? `patched ${ago(x.closed)}` : ago(x.created)].filter(Boolean).join(", "))));
+  }) : el("p", { class: "muted small" }, "No bugs reported."));
+  draw();
 }
 let BUG_SHOW = "open";
 async function bugsPage() {

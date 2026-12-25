@@ -82,3 +82,12 @@ def test_reports_are_kept_with_the_team_files_that_are_backed_up(make):
 def test_the_button_is_in_the_top_bar_every_page_draws():
     bar = JS[JS.index("function topbar(crumbs)"):JS.index("let WORK =")]
     assert "onclick: reportBug" in bar
+
+
+def test_the_bug_list_button_is_for_admins_only(make):
+    """S-201 (Tim, 25 Dec 2026): "prefece with for jon and tims eye only"."""
+    assert 'WEB.web && seesBugs() ? el("button", { type: "button", class: "bug-btn bug-list-btn"' in JS and "For Jon and Tim's eyes only" in JS
+    rid = send(make("sam"), "SAMS REPORT").json()["id"]
+    assert "SAMS REPORT" not in make("ann").get("/api/web/bugs").text
+    assert make("sam").put(f"/api/web/bugs/{rid}", json={"status": "fixed"}).status_code == 403
+    assert make("tim").put(f"/api/web/bugs/{rid}", json={"status": "fixed"}).json()["status"] == "fixed"

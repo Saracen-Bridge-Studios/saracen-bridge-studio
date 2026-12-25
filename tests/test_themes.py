@@ -70,3 +70,11 @@ def test_the_whole_bridge_follows_the_theme():
     for part in ("gold", "lit", "lampMat", "sparkMat", "dust", "pages", "sky", "water"):
         assert re.search(rf"\b{part}\b", theme[:theme.index("still(t")]), part
     assert 'html[data-theme] .span-art::after' in CSS and 'paper: "#eef3f7"' in THEME
+
+
+def test_the_sign_in_page_has_the_theme_choice():
+    """S-200 (Tim, 25 Dec 2026: "also have the theme color choice on the log screen as well"): the same list, not a copy of it."""
+    from pathlib import Path
+    page = (Path(__file__).resolve().parents[1] / "ui" / "login.html").read_text(encoding="utf-8")
+    assert 'id="theme"' in page and "of SB_THEME.list" in page and "SB_THEME.set(t.id)" in page
+    assert 'addEventListener("sb-theme", () => { lot.theme(SB_THEME.three)' in page

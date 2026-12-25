@@ -37,6 +37,8 @@
   </div>
   </div>
 </main>
+<div class="lot-theme"><button type="button" class="btn sm quiet" id="theme" aria-expanded="false" aria-controls="themes"><span class="theme-dot" aria-hidden="true"></span>Theme</button>
+<div class="theme-pop" id="themes" role="radiogroup" aria-label="Theme" hidden></div></div>
 <div class="lot-tools"><a id="cred" class="lot-credit" href="/ui/music/CREDITS.txt" target="_blank" rel="noopener" hidden>Bach, Cello Suite No. 1. Philip Milman, CC BY 3.0</a><button type="button" class="btn sm quiet" id="rest" hidden>Animations off</button><button type="button" class="btn sm quiet" id="snd" hidden>Mute</button><button type="button" class="btn sm" id="skip" hidden>Skip</button></div>
 <script>
   const f = document.getElementById("f"), msg = document.getElementById("msg");
@@ -55,6 +57,25 @@
   });
 </script>
 <script>if (/[?&]away=/.test(location.search)) { document.querySelector(".lede").textContent = "You were signed out after 30 minutes away." + (/[?&]kept=/.test(location.search) ? " What you were typing is saved." : ""); history.replaceState(null, "", "/login"); }</script>
+<script>
+  /* 2.4.12 (Tim, 25 Dec 2026: "also have the theme color choice on the log screen as well"): the Studio's own list. It changes as you pick, and the Studio opens in it. */
+  (() => {
+    const wrap = document.querySelector(".lot-theme"), btn = document.getElementById("theme"), box = document.getElementById("themes");
+    for (const t of SB_THEME.list) {
+      const b = document.createElement("button"), dot = document.createElement("span"); b.type = "button"; b.className = "theme-row"; b.dataset.id = t.id; b.setAttribute("role", "radio");
+      dot.className = "theme-dot"; dot.style.cssText = `--sw-a:${t.panel};--sw-b:${t.accent}`; dot.setAttribute("aria-hidden", "true"); b.append(dot, t.name); b.addEventListener("click", () => SB_THEME.set(t.id)); box.append(b);
+    }
+    const all = [...box.children], mark = () => all.forEach(b => { const on = b.dataset.id === SB_THEME.id; b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1; });
+    const show = on => { box.hidden = !on; btn.setAttribute("aria-expanded", String(on)); if (on) box.querySelector("[aria-checked=true]").focus(); };
+    mark(); addEventListener("sb-theme", mark); btn.addEventListener("click", () => show(box.hidden));
+    addEventListener("pointerdown", e => { if (!wrap.contains(e.target)) show(false); }, true);
+    wrap.addEventListener("keydown", e => {
+      if (e.key === "Escape" && !box.hidden) { show(false); btn.focus(); return; }
+      const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key], i = all.indexOf(document.activeElement); if (!d || i < 0) return;
+      e.preventDefault(); const n = all[(i + d + all.length) % all.length]; n.focus(); n.click();
+    });
+  })();
+</script>
 <script>document.getElementById("pwshow").addEventListener("click",function(){var i=document.getElementById("password"),v=i.type==="password";i.type=v?"text":"password";this.textContent=v?"Hide":"Show";});</script>
 <script type="module">
   /* sound: on for everyone unless they mute it (2.4.4), and remembered. On its own, ahead of the 3D, so it is ready first (2.4.9) */
@@ -70,6 +91,7 @@
      Motion off: the lot stands still, signing in goes straight through, and the pass offers to play the entrance (2.4.3). No 3D in this browser: a picture of the lot. */
   const $ = id => document.getElementById(id), stage = document.querySelector(".lot"), body = document.body, calm = SB_MOTION.calm, store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
   const hour = new Date().getHours(), hello = window.SB_HOLIDAY ? window.SB_HOLIDAY : hour >= 23 || hour < 5 ? "Working late" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening", today = new Date().toDateString(), been = store("sb-gate") === today;
+  addEventListener("sb-theme", () => { for (const [s, n] of [[".lot img.gl", "gate"], ["#jon img", "jonny"]]) { const i = document.querySelector(s); if (i) i.src = `/ui/brand/still/${n}-${SB_THEME.id}.webp`; } });
   const picture = () => { if (stage.querySelector("img")) return; const img = new Image(); img.className = "gl"; img.alt = ""; img.src = `/ui/brand/still/gate-${SB_THEME.id}.webp`; stage.prepend(img); if (!$("jon").firstChild) { const j = new Image(); j.className = "jon-gl jon-still"; j.alt = ""; j.src = `/ui/brand/still/jonny-${SB_THEME.id}.webp`; $("jon").append(j); } };
   try {
     const [m] = await Promise.all([import("/ui/scene3d.js"), Promise.race([Promise.all([document.fonts.load('800 60px "Source Serif 4"'), document.fonts.load("700 60px Geist")]), new Promise(r => setTimeout(r, 1500))]).catch(() => {})]);
@@ -87,6 +109,7 @@
     /* Jonny is on the gate */
     let clap = null, jon = null;
     try { jon = m.createJonny({ calm, on: w => { if (w === "clap" && clap) clap(); } }); jon.theme(SB_THEME.three); jon.mount($("jon")); if (!calm) jon.play("enter", "wave"); } catch (e) { jon = null; }
+    addEventListener("sb-theme", () => { lot.theme(SB_THEME.three); if (jon) jon.theme(SB_THEME.three); if (calm) { lot.step(0); if (jon && jon.step) jon.step(0); } });
     let back = 0; const settle = () => { clearTimeout(back); lot.say(hello); if (jon) jon.mood("idle"); };
     $("password").addEventListener("focus", () => jon && jon.mood("listen")); $("password").addEventListener("blur", () => jon && jon.mood("idle")); f.addEventListener("input", () => { if (body.classList.contains("refused")) { body.classList.remove("refused"); settle(); } });
 
