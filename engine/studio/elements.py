@@ -55,7 +55,7 @@ def schema(scenes: list[dict]) -> dict:
     return _obj({"scenes": {"type": "array", "minItems": len(scenes), "maxItems": len(scenes), "items": _obj(item)}})
 
 
-SYSTEM = ("You are an experienced 1st assistant director and line producer making a script breakdown, as Saracen Bridge's "
+SYSTEM = ("You are an experienced 1st assistant director and line producer making a script breakdown, as The Bridge's "
           "scheduling and budgeting instructions require: quantify the material drivers of schedule and cost, and separate what "
           "the script says from what you infer.\n\n"
           "TASK: For every scene shown, fill in its breakdown sheet. Use only what the scene describes or clearly requires; "

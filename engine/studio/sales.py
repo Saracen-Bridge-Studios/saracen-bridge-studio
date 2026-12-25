@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from . import refdata
+from . import brand, refdata
 
 WORKBOOK = (refdata.app_root() / "sources" / "t04_sales_agent" / "skills" / "instructions" / "references"
             / "Saracen_Bridge_Sales_Valuation_Engine_v4_1_Integrated_Imports.xlsx")
@@ -226,7 +226,7 @@ def writes(project: dict) -> dict:
                 "H": rec.get("tier"), "I": rec.get("score"), "J": rec.get("territory"), "K": rec.get("territory_score"),
                 "L": _num(a.get("genre_fit")), "M": rec.get("lead_value") if lead else rec.get("supporting_value"),
                 "N": rec.get("momentum"), "O": rec.get("confidence"), "P": rec.get("reviewed"), "Q": rec.get("risk"),
-                "R": "Saracen_Bridge_Actor_Value_Database_v2_2" if rec else "Not in the Saracen Bridge database: provisional"}
+                "R": "Saracen_Bridge_Actor_Value_Database_v2_2" if rec else "Not in The Bridge database: provisional"}
         for c, v in vals.items():
             if v not in (None, ""):
                 put("ACTOR_IMPORT", f"{c}{9 + i}", v)
@@ -235,7 +235,7 @@ def writes(project: dict) -> dict:
         vals = {"C": d.get("name"), "D": d.get("attachment") or "Wish list", "F": rec.get("tier"), "G": rec.get("score"),
                 "H": rec.get("territory"), "I": rec.get("territory_score"), "J": rec.get("genre_fit"), "K": _num(d.get("budget_fit")),
                 "L": rec.get("delivery"), "M": rec.get("momentum"), "N": rec.get("confidence"), "O": rec.get("reviewed"), "P": rec.get("risk"),
-                "Q": "Saracen_Bridge_Director_Value_Database_V4_3" if rec else "Not in the Saracen Bridge database: provisional"}
+                "Q": "Saracen_Bridge_Director_Value_Database_V4_3" if rec else "Not in The Bridge database: provisional"}
         for c, v in vals.items():
             if v not in (None, ""):
                 put("DIRECTOR_IMPORT", f"{c}{10 + i}", v)
@@ -451,6 +451,8 @@ def workbook_bytes(project: dict) -> bytes:
     """The filled workbook, for Excel. Formulas are left in place; Excel recalculates them on open."""
     import io
     wb = fill(project)
+    for sheet, cell in (("START_HERE", "A1"), ("PRODUCER_EXPORT", "A2"), ("GPT_EXPORT", "A2")):      # its titles; the evidence notes keep their citations
+        wb[sheet][cell] = brand.clean(wb[sheet][cell].value)
     try:
         wb.calculation.fullCalcOnLoad = True
     except AttributeError:

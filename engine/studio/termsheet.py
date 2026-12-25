@@ -121,7 +121,7 @@ def read(filename: str, data: bytes, settings: dict, mode: str | None = None) ->
     if not engine:
         raise llm.EngineError(why)
     think = bool(ms["think"])
-    system = ("You are Saracen Bridge Financial Modeller reading a film finance term sheet. Use UK English. Apply these controls:\n"
+    system = ("You are The Bridge Financial Modeller reading a film finance term sheet. Use UK English. Apply these controls:\n"
               + _rules() + "\n\nTASK: List every financing instrument the document offers or describes: the provider (the lender, investor, "
               "buyer or fund that puts the money in; never the borrower or producer receiving it), the recipient, what kind it is, "
               "the amount and currency exactly as written (amount null if the document gives none; amount_words the words it is "

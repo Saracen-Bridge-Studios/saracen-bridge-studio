@@ -106,7 +106,7 @@ def test_analysis_runs_jons_sections_and_checks(monkeypatch):
     assert r["sections"]["visual"]["weakest_pages"] == []                          # page 9 of a 2-page deck dropped
     assert r["verdict_text"].startswith("Good with revisions")
     doc = report.lookbook_docx(r)
-    assert len(doc) > 100_000
+    assert len(doc) > 40_000
     from docx import Document
     text = "\n".join(p.text for p in Document(io.BytesIO(doc)).paragraphs)
     assert "16. Final Verdict" in text and "LOOK BOOK SALES TOOL ANALYSIS" in text

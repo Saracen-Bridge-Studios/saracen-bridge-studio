@@ -1,4 +1,4 @@
-"""Jon's documents as a local search index, so Ask Jonny answers from Saracen Bridge's own methods and names its source.
+"""Jon's documents as a local search index, so Ask Jonny answers from The Bridge's own methods and names its source.
 
 Built from sources/ (Jon's GPT instructions, references and shared standards: Markdown and Word) into
 data/knowledge.db (SQLite FTS5, BM25). Built at packaging time by scripts/build_knowledge.py; if the file is missing
@@ -13,7 +13,7 @@ import sqlite3
 import threading
 from pathlib import Path
 
-from . import refdata, store
+from . import brand, refdata, store
 
 DB_NAME = "knowledge.db"
 CHUNK = 1600                     # characters per chunk: a section small enough to quote, big enough to make sense
@@ -26,7 +26,7 @@ TOOL_OF = {                      # source folder -> Studio tool (shared standard
 TOOL_NAME = {"lookbook": "Look Book Analytics", "coverage": "Script Coverage", "schedule": "Scheduling & Budgeting",
              "sales": "Sales Estimates", "brand": "Brand Integration", "incentives": "Location & Incentives",
              "bfi": "BFI Certification", "greenlight": "Greenlight & Closing", "finance": "Finance Plan",
-             "agreement": "Term Sheet Builder", "all": "Saracen Bridge"}
+             "agreement": "Term Sheet Builder", "all": "The Bridge"}
 SKIP_NAMES = ("Master_Report_Template", "TKE_SB_Static_Master")
 # Words that put a question in another tool's territory. On a tool's page, another tool's documents are offered only when
 # the question uses one of these (Tim, 13 Oct: "walk me through Finance Plan" came back with two BFI AVEC guides).
@@ -96,7 +96,7 @@ SKILL_LABEL = {"t08_film_finance_greenlight": "Greenlight", "t09_film_finance_da
 def _title(path: Path, tool: str, folder: str = "") -> str:
     stem = path.stem
     if stem.upper() == "SKILL":
-        return f"{SKILL_LABEL.get(folder) or TOOL_NAME.get(tool, 'Saracen Bridge')}: Saracen Bridge GPT instructions"
+        return f"{SKILL_LABEL.get(folder) or TOOL_NAME.get(tool, 'The Bridge')}: The Bridge GPT instructions"
     stem = re.sub(r"[-_ ]?(?:jan|feb|mar|apr|may|jun|jul|july|aug|sep|oct|nov|dec)[a-z]*[-_ ]?20\d\d$", "", stem, flags=re.I)
     return re.sub(r"\s+", " ", stem.replace("_", " ").replace("-", " ")).strip()
 
@@ -279,7 +279,7 @@ def search(text: str, tool: str | None = None, k: int = 5, question: str | None 
         if key in seen:
             continue
         seen.add(key)
-        out.append({"title": r["title"], "heading": r["heading"], "text": r["body"], "tool": r["tool"], "doc": r["doc"], "seq": r["seq"]})
+        out.append({"title": brand.clean(r["title"]), "heading": brand.clean(r["heading"]), "text": brand.clean(r["body"]), "tool": r["tool"], "doc": r["doc"], "seq": r["seq"]})
         if len(out) == k:
             break
     return out
@@ -297,4 +297,4 @@ def section(doc: int, seq: int) -> dict | None:
         return None
     finally:
         con.close()
-    return {"title": r[0], "heading": r[1], "text": r[2]} if r else None
+    return {"title": brand.clean(r[0]), "heading": brand.clean(r[1]), "text": brand.clean(r[2])} if r else None

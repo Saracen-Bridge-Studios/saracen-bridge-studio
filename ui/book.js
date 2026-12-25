@@ -26,7 +26,7 @@ function screenplay(recent) {
       i === groups.length - 1 ? el("div", { class: "fin" }, "FADE OUT.") : el("div", { class: "fin" }, "CUT TO:"));
     return { g, left, right };
   });
-  const cover = el("div", { class: "bkpg bkpg-r cover" }, el("img", { src: "/ui/logo.png", alt: "" }), el("b", {}, "The Suite"), el("span", {}, "Open the script"));
+  const cover = el("div", { class: "bkpg bkpg-r cover" }, el("b", {}, "The Suite"), el("span", {}, "Open the script"));
   const inside = el("div", { class: "bkpg bkpg-l lining" });
   const L = el("div", { class: "side-l" }), R = el("div", { class: "side-r" }), leaf = el("div", { class: "leaf", "aria-hidden": "true" });
   const desk = el("div", { class: "book-in" }, el("div", { class: "book-shadow" }), el("div", { class: "bkpile bkpile-l" }), el("div", { class: "bkpile bkpile-r" }), L, R, leaf, el("div", { class: "gutter" }));

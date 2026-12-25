@@ -3,7 +3,7 @@
 Tim, 22 and 27 Oct: "after sales have an input for existing sales estimates with an ingest button". A sales company's
 estimate is a table of territories with figures (ask and take, or high and low, sometimes a floor), as a spreadsheet,
 a CSV, a Word table or a PDF. This reads any of those into the workbook's territories so it can sit beside the
-Saracen Bridge valuation, territory by territory.
+The Bridge valuation, territory by territory.
 
 What it reads is shown for checking before it is kept: the territory each row was matched to, the figures and which
 column each came from, the currency, whether the figures are in thousands, and every row it couldn't place. Nothing
@@ -15,7 +15,7 @@ import csv
 import io
 import re
 
-# the workbook's territories (Saracen Bridge Sales Valuation Engine v4.1, LISTS) and the names estimates use for them
+# the workbook's territories (The Bridge Sales Valuation Engine v4.1, LISTS) and the names estimates use for them
 ALIASES = {
     "USA": ["usa", "us", "u.s.", "u.s.a.", "united states", "north america", "domestic", "us/canada", "us & canada", "north american"],
     "Canada": ["canada", "english canada", "french canada"],
@@ -242,7 +242,7 @@ def _checks(rows, stated, total) -> list[str]:
 
 
 def compare(estimate: dict, valuation: dict, usd_per_unit: float = 1.0) -> list[dict]:
-    """The estimate beside the Saracen Bridge valuation, territory by territory, in USD."""
+    """The estimate beside The Bridge valuation, territory by territory, in USD."""
     ours = {t["territory"]: t for t in (valuation or {}).get("territories") or []}
     out = []
     for x in estimate.get("rows") or []:

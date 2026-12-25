@@ -1,4 +1,4 @@
-"""Read-only access to the Saracen Bridge reference database (data/studio_reference.db)."""
+"""Read-only access to The Bridge reference database (data/studio_reference.db)."""
 from __future__ import annotations
 
 import os
@@ -7,6 +7,8 @@ import threading
 import sys
 from functools import lru_cache
 from pathlib import Path
+
+from . import brand
 
 
 def app_root() -> Path:
@@ -34,7 +36,7 @@ def _conn() -> sqlite3.Connection:
 
 
 def rows(sql: str, *args) -> list[dict]:
-    return [dict(r) for r in _conn().execute(sql, args)]
+    return [{k: brand.clean(v) for k, v in dict(r).items()} for r in _conn().execute(sql, args)]
 
 
 def programme_rule(programme_id: str) -> dict:

@@ -42,7 +42,7 @@ import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import refdata, store
+from . import brand, refdata, store
 
 OLLAMA_DEFAULT = "http://127.0.0.1:11434"
 FORBIDDEN_PORTS = {8799}
@@ -667,6 +667,7 @@ def chat(engine: Engine, system: str, user: str, *, schema: dict | None = None, 
     models with a thinking channel. Tested 12 Oct with Gemma 4 on llama.cpp b11577: unless the user message itself
     asks for JSON, the model can drift into its thought channel and return nothing. So the request always says so,
     with the schema, and one retry with a firmer instruction follows an empty or invalid reply."""
+    system = brand.clean(system)                 # Jon's instructions name the company as it was (2.4.6)
     once = lambda u, t: _chat_once(engine, system, u, schema=schema, settings=settings, max_tokens=max_tokens,
                                    temperature=t, timeout=timeout, think=think, images=images, think_budget=think_budget)
     if not schema:

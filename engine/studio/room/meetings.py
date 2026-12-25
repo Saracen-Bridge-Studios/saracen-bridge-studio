@@ -76,7 +76,7 @@ def ics(c, meeting_id: str, production_name: str) -> str:
     fmt = lambda d: d.astimezone(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     esc = lambda s: str(s).replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
     return "\r\n".join([
-        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Saracen Bridge//Room 1.0.8//EN", "BEGIN:VEVENT",
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//The Bridge//Room 1.0.8//EN", "BEGIN:VEVENT",
         f"UID:{meeting_id}@room", f"DTSTAMP:{fmt(datetime.now(timezone.utc))}", f"DTSTART:{fmt(start)}", f"DTEND:{fmt(end)}",
         f"SUMMARY:{esc(pl.get('title') or 'Meeting')} ({esc(production_name)})",
-        "DESCRIPTION:Join from the Room in Saracen Bridge Studio or the Room app.", "END:VEVENT", "END:VCALENDAR", ""])
+        "DESCRIPTION:Join from the Room in The Bridge or the Room app.", "END:VEVENT", "END:VCALENDAR", ""])

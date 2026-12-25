@@ -1,5 +1,5 @@
 "use strict";
-/* Saracen Bridge Studio UI (0.4 "Screening Room"): a launcher of independent tools, like Jon's GPT list.
+/* The Bridge UI (0.4 "Screening Room"): a launcher of independent tools, like Jon's GPT list.
    Plain DOM, no build step. Components: icons, toasts, modal, command palette (Ctrl/Cmd+K). */
 
 function el(tag, attrs, ...kids) {
@@ -93,7 +93,6 @@ function icon(name, cls) {
 }
 const toolIcon = t => icon(ICONS[t.id] ? t.id : "file");
 
-/* ---------------- the crest in 3D: traced vectors (ui/brand/marks.js), metal in SVG, depth in CSS ---------------- */
 const motionPref = () => SB_MOTION.pref, calmNow = () => SB_MOTION.calm;
 const CALM = calmNow(); document.body.classList.toggle("calm", CALM);
 /* 2.0.0: the 3D bridge. Loaded only when a page shows it, one scene for the whole visit; if this machine can't draw it, the drawn
@@ -137,51 +136,8 @@ function themeMenu(e) {
   addEventListener("pointerdown", away, true); addEventListener("keydown", key, true); addEventListener("hashchange", gone); addEventListener("resize", gone); btn.setAttribute("aria-expanded", "true"); pop.querySelector("[aria-checked=true]").focus();
 }
 addEventListener("sb-theme", () => { if (GL) GL.theme(SB_THEME.three); if (JON.fig) JON.fig.theme(SB_THEME.three); });
-let LOGO_N = 0;
-function goldLayer(kind, id, opt) {
-  const M = window.SB_MARKS, T = kind === "crest" ? M.crestT : M.wordT, d = kind === "crest" ? M.crest : M.word;
-  const depth = opt.depth ?? 11, step = opt.step ?? 2.2;
-  const ext = Array.from({ length: depth }, (_, k) => `<use href="#${id}-s" transform="translate(${(depth - k) * step * .35} ${(depth - k) * step})" fill="url(#${id}-side)"/>`).join("");
-  const sweep = CALM || opt.still ? "" : `<animateTransform attributeName="gradientTransform" type="translate" values="-3200 0;3200 0;3200 0" keyTimes="0;.45;1" dur="${opt.sweep || 7}s" begin="${opt.delay || 0}s" repeatCount="indefinite" calcMode="spline" keySplines=".4 0 .2 1;0 0 1 1"/>`;
-  return `<svg class="sb3d-layer l-${kind}" viewBox="${M.vb}" aria-hidden="true" overflow="visible"><defs>
-    <g id="${id}-s" transform="${T}"><path d="${d}"/></g>
-    <linearGradient id="${id}-face" gradientUnits="userSpaceOnUse" x1="0" y1="${kind === "crest" ? 78 : 884}" x2="0" y2="${kind === "crest" ? 804 : 1028}">
-      <stop offset="0" stop-color="#fff8dc"/><stop offset=".14" stop-color="#ffe28e"/><stop offset=".34" stop-color="#f4c351"/><stop offset=".5" stop-color="#cf9227"/>
-      <stop offset=".58" stop-color="#94621a"/><stop offset=".68" stop-color="#dba73c"/><stop offset=".84" stop-color="#ffe6a0"/><stop offset="1" stop-color="#f3c55a"/></linearGradient>
-    <linearGradient id="${id}-side" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8c5c12"/><stop offset="1" stop-color="#3e2705"/></linearGradient>
-    <linearGradient id="${id}-sheen" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="900" y2="420">
-      <stop offset="0" stop-color="#fff" stop-opacity="0"/><stop offset=".44" stop-color="#fff" stop-opacity="0"/><stop offset=".5" stop-color="#fffaf0" stop-opacity=".9"/>
-      <stop offset=".56" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>${sweep}</linearGradient>
-    <filter id="${id}-bevel" x="-2%" y="-2%" width="104%" height="104%" color-interpolation-filters="sRGB">
-      <feGaussianBlur in="SourceAlpha" stdDeviation="${kind === "crest" ? 4 : 2.6}" result="b"/>
-      <feSpecularLighting in="b" surfaceScale="${kind === "crest" ? 7 : 5}" specularConstant="1.15" specularExponent="26" lighting-color="#fff3d2" result="sp"><feDistantLight azimuth="225" elevation="48"/></feSpecularLighting>
-      <feComposite in="sp" in2="SourceAlpha" operator="in" result="spi"/>
-      <feComposite in="SourceGraphic" in2="spi" operator="arithmetic" k1="0" k2="1" k3=".85" k4="0"/></filter>
-    <filter id="${id}-drop" x="-10%" y="-10%" width="120%" height="140%"><feDropShadow dx="0" dy="${kind === "crest" ? 26 : 16}" stdDeviation="${kind === "crest" ? 16 : 10}" flood-color="#05020a" flood-opacity=".75"/></filter>
-    <filter id="${id}-glow" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="14"/></filter>
-  </defs>
-  <use href="#${id}-s" fill="#f2c04d" opacity="${opt.glow ?? .28}" filter="url(#${id}-glow)"/>
-  <g filter="url(#${id}-drop)">${ext}</g>
-  <use href="#${id}-s" fill="url(#${id}-face)" filter="url(#${id}-bevel)"/>
-  <use href="#${id}-s" fill="url(#${id}-sheen)" style="mix-blend-mode:screen"/></svg>`;
-}
-function logo3d(opt = {}) {
-  if (!window.SB_MARKS) return el("img", { src: "/ui/logo.png", alt: "Saracen Bridge", style: "width:100%" });
-  const id = `sbm${++LOGO_N}`;
-  const stage = el("div", { class: "sb3d-stage", html: `<div class="sb3d-plate"></div>${goldLayer("crest", id + "c", opt)}${goldLayer("word", id + "w", { ...opt, delay: (opt.delay || 0) + .35, glow: .18, depth: 9, step: 1.3 })}<div class="sb3d-glare"></div>` });
-  const box = el("div", { class: "sb3d" + (opt.cls ? " " + opt.cls : ""), role: "img", "aria-label": "Saracen Bridge" }, stage, opt.sub ? el("div", { class: "sb3d-sub" }, opt.sub) : null);
-  if (!CALM && opt.tilt !== false) {
-    const max = opt.max || 9;
-    box.addEventListener("pointermove", e => {
-      const r = stage.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-      box.classList.add("live");
-      box.style.setProperty("--ry", `${(x - .5) * 2 * max}deg`); box.style.setProperty("--rx", `${(.5 - y) * 2 * max * .8}deg`);
-      box.style.setProperty("--gx", `${x * 100}%`); box.style.setProperty("--gy", `${y * 100}%`);
-    });
-    box.addEventListener("pointerleave", () => { box.classList.remove("live"); box.style.setProperty("--rx", "0deg"); box.style.setProperty("--ry", "0deg"); });
-  }
-  return box;
-}
+/* 2.4.6 (Tim, 25 Dec: "take out the purple saracen bridge logo for now"): the name in type until there is a new logo */
+const wordmark = () => el("span", { class: "wordmark" }, "The Bridge");
 
 /* ---------------- toasts ---------------- */
 function toast(kind, title, body, ms) {
@@ -630,7 +586,7 @@ function askBuild() {
       /* say which he used, by whether the answer names it; otherwise only where he looked */
       const one = m.sources.filter((x, i) => m.sources.findIndex(y => y.title === x.title) === i), low = (m.content || "").toLowerCase();
       const used = one.filter(x => low.includes(x.title.toLowerCase())), show = (used.length ? used : one).slice(0, 4);
-      put(p.srcs, el("div", { class: "srcs" }, el("span", { class: "lbl" }, used.length ? "From Saracen Bridge's documents" : "Where Jonny looked"),
+      put(p.srcs, el("div", { class: "srcs" }, el("span", { class: "lbl" }, used.length ? "From The Bridge's documents" : "Where Jonny looked"),
         show.map(x => seesBugs() && x.doc != null ? el("button", { type: "button", class: "src", title: `Read: ${x.title}`, onclick: () => readSource(x) }, icon("doc"), x.title) : el("span", { class: "src", title: x.title }, icon("doc"), x.title))));
     }
     const last = ASK.msgs[ASK.msgs.length - 1] === m && !ASK.busy, i = ASK.msgs.indexOf(m), asked = i > 0 ? ASK.msgs[i - 1].content : "";
@@ -650,7 +606,7 @@ function askBuild() {
       return put(list, el("div", { class: "ask-empty" },
         el("div", { class: "jon jon-hero", html: jonSvg(false) }),
         el("div", { class: "hello" }, (jonIntro() ? "I'm Jonny Bravo, but call me Jonny. " : "I'm Jonny. ") + "How can I help with ", el("em", {}, "your film?")),
-        el("p", {}, "I know every tool in the Studio and Saracen Bridge's own methods. Open a film's schedule, budget or coverage and I can read the whole result. Ask me how to do something, what a figure means, or for notes."),
+        el("p", {}, "I know every tool in the Studio and The Bridge's own methods. Open a film's schedule, budget or coverage and I can read the whole result. Ask me how to do something, what a figure means, or for notes."),
         off ? el("div", { class: "notice", style: "margin:6px 0 0" }, el("div", { class: "ic" }, icon("sparkle")), el("div", { class: "grow" }, el("div", {}, "No AI engine yet"), el("div", { class: "sub" }, WEB.web ? ((WEB.user || {}).role === "admin" ? "Pick Gemma or a cloud AI in Settings › AI brain." : "Add your own Claude, ChatGPT or Gemini key in Settings › AI brain.") : "Connect Gemma, or your own cloud AI, in Settings.")), el("a", { class: "btn sm", href: "#/settings" }, "Set up"))
           : el("div", { class: "sugs" }, askSuggestions().map(q => el("button", { type: "button", class: "sug", onclick: () => { input.value = q; go(); } }, icon("arrow"), q)))));
     }
@@ -1117,7 +1073,7 @@ async function tool(id) {
   put(app(),
     el("h1", {}, t.name), el("p", { class: "lede" }, t.tagline),
     ((t.ai_built || []).length && !aiWrites()) ? el("div", { class: "notice" }, el("div", { class: "ic" }, icon("sparkle")),
-      el("div", { class: "grow" }, el("div", {}, "Connect the AI engine to switch on: ", t.ai_built.map(x => /^(Saracen|BFI|AI|A\.I|F\.R|[A-Z]{2})/.test(x) ? x : x[0].toLowerCase() + x.slice(1)).join("; ")), el("div", { class: "sub" }, "Everything else on this page works now.")),
+      el("div", { class: "grow" }, el("div", {}, "Connect the AI engine to switch on: ", t.ai_built.map(x => /^(The Bridge|BFI|AI|A\.I|F\.R|[A-Z]{2})/.test(x) ? x : x[0].toLowerCase() + x.slice(1)).join("; ")), el("div", { class: "sub" }, "Everything else on this page works now.")),
       el("a", { class: "btn sm", href: "#/settings" }, "Set up")) : null,
     el("div", { class: "cols" + (t.external ? " solo" : "") }, panel,
       t.external ? null : el("div", { class: "card side-card" },
@@ -1338,7 +1294,7 @@ async function brandSpot(r) {
       el("button", { type: "button", class: "btn primary", onclick: go }, icon("sparkle"), res ? "Spot again" : "Spot opportunities")));
   if (!res) {
     put(box, el("h2", { style: "margin:0" }, icon("sparkle"), "Scene-by-scene opportunities"),
-      el("p", { class: "muted small", style: "margin:8px 0 0" }, "Gemma reads every scene and lists the brand moments it genuinely supports, as the Saracen Bridge brief asks: scene and page, the exact item, placement type, why it fits, what would change, risks and scores, with a primary target and two alternatives from the Saracen Bridge brand database, then ranks the brands and drafts outreach to the top five. Nothing is sent."),
+      el("p", { class: "muted small", style: "margin:8px 0 0" }, "Gemma reads every scene and lists the brand moments it genuinely supports, as The Bridge brief asks: scene and page, the exact item, placement type, why it fits, what would change, risks and scores, with a primary target and two alternatives from The Bridge brand database, then ranks the brands and drafts outreach to the top five. Nothing is sent."),
       form, watch);
     return box;
   }
@@ -1349,7 +1305,7 @@ async function brandSpot(r) {
       el("a", { class: "btn sm", href: `/api/runs/brand/${r.id}/opportunities.xlsx` }, icon("download"), ".xlsx")),
     el("div", { class: "kpis", style: "margin-top:14px" }, kpi("Opportunities", fmt(res.opportunities.length), true), kpi("Scenes with one", `${res.scenes_with_opportunities} of ${res.scenes_read}`),
       kpi("Already in the script", fmt(res.opportunities.length - need)), kpi("Need a script change", fmt(need)), kpi("Brands matched", fmt(res.targets.length))),
-    el("p", { class: "muted small", style: "margin:6px 0 0" }, `Read ${res.date} · ${mw.mode || "quick"} reasoning · ${(mw.seconds || 0) < 120 ? fmt(mw.seconds || 0) + " s" : Math.round(mw.seconds / 60) + " min"}. Brands only from the Saracen Bridge database; cash values to price; drafts not sent.${res.options.avoid.length ? " Avoided: " + res.options.avoid.join(", ") + "." : ""}`),
+    el("p", { class: "muted small", style: "margin:6px 0 0" }, `Read ${res.date} · ${mw.mode || "quick"} reasoning · ${(mw.seconds || 0) < 120 ? fmt(mw.seconds || 0) + " s" : Math.round(mw.seconds / 60) + " min"}. Brands only from The Bridge database; cash values to price; drafts not sent.${res.options.avoid.length ? " Avoided: " + res.options.avoid.join(", ") + "." : ""}`),
     res.checks.map(c => el("p", { class: "note PRELIMINARY" }, c)),
     el("h3", { style: "margin:22px 0 8px" }, "Opportunity register"),
     table(["ID", "Scene", "Moment and item", "Placement", "Targets", "#F", "#V", "#Priority"], res.opportunities.map(o => el("tr", {},
@@ -1418,7 +1374,7 @@ function finder(box, { label, placeholder, search, name, meta, open, hint }) {
     put(list, items.length ? items.map((it, i) => el("li", { id: `${id}-${i}`, role: "option", "aria-selected": "false",
       onpointerdown: e => { e.preventDefault(); pick(i); }, onpointermove: () => act !== i && mark(i) },
       el("span", { class: "nm" }, markMatch(name(it), q)), el("span", { class: "mt" }, meta(it))))
-      : el("li", { class: "none", role: "option", "aria-disabled": "true" }, `No one matching “${q}” in the Saracen Bridge database`));
+      : el("li", { class: "none", role: "option", "aria-disabled": "true" }, `No one matching “${q}” in The Bridge database`));
     list.hidden = false; input.setAttribute("aria-expanded", "true"); mark(items.length ? 0 : -1);
   };
   const run = async () => {
@@ -1488,7 +1444,7 @@ function attachment(who, kind, extra = {}) {
   sel.addEventListener("change", attach);                  /* choosing a status attaches (Tim: "it should attach it") */
   draw();
   return [el("h3", {}, "Attachment"), el("div", { class: "attach" }, sel, el("div", { class: "grow" }, steps, said)), act,
-    el("p", { class: "muted small", style: "margin:8px 0 0" }, "The Saracen Bridge certainty ladder: a name is counted only as far as the deal has gone. Choosing a status attaches the name to the package for this estimate.")];
+    el("p", { class: "muted small", style: "margin:8px 0 0" }, "The Bridge certainty ladder: a name is counted only as far as the deal has gone. Choosing a status attaches the name to the package for this estimate.")];
 }
 /* the package so far, above the actor and director finders */
 function pkgBar() {
@@ -1503,7 +1459,7 @@ function pkgBar() {
           el("button", { type: "button", class: "btn sm primary", disabled: !n, onclick: () => { SALES_PKG_APPLY = true; SALES_OPEN = true; route(); } }, icon("sales"), "Value this package"))),
       n ? el("div", { class: "sl-chips" }, pk.actors.map(x => chip("actors", x)), pk.directors.map(x => chip("directors", x)))
         : el("p", { class: "muted small", style: "margin:8px 0 0" }, "Look up an actor or director below and choose their attachment status: they're added here. Add as many as the package has, then value it."),
-      n ? el("p", { class: "muted small", style: "margin:10px 0 0" }, `${plural(pk.actors.length, "actor")}, ${plural(pk.directors.length, "director")}. Signed and pay-or-play count in full; a wish-list name counts for nothing until the deal moves. The Saracen Bridge engine works out the cast and director factors when you value the package.`) : null);
+      n ? el("p", { class: "muted small", style: "margin:10px 0 0" }, `${plural(pk.actors.length, "actor")}, ${plural(pk.directors.length, "director")}. Signed and pay-or-play count in full; a wish-list name counts for nothing until the deal moves. The Bridge engine works out the cast and director factors when you value the package.`) : null);
   };
   const watch = () => { if (!document.body.contains(box)) { PKG_WATCH.delete(watch); return; } draw(); };
   PKG_WATCH.add(watch); draw();
@@ -1530,7 +1486,7 @@ function actorCard(a) {
     a.package_risk_notes ? [el("h3", {}, "Packaging notes"), el("p", { class: "profile-note" }, a.package_risk_notes)] : null,
     el("div", { class: "profile-foot" }, el("span", {}, "Confidence ", el("b", {}, a.confidence || "—")), el("span", {}, "Reviewed ", el("b", {}, dateOnly(a.last_reviewed))),
       links.length ? el("span", {}, "Sources ", links) : null,
-      el("span", { class: "muted" }, "Indicative, from the Saracen Bridge Actor Value Database. Confirm any fee with the agent.")));
+      el("span", { class: "muted" }, "Indicative, from The Bridge Actor Value Database. Confirm any fee with the agent.")));
 }
 function directorCard(d) {
   return el("div", { class: "profile" },
@@ -1553,7 +1509,7 @@ function directorCard(d) {
     d.source_limitation_note ? el("p", { class: "muted small", style: "margin-top:14px" }, d.source_limitation_note) : null,
     el("div", { class: "profile-foot" }, el("span", {}, "Data confidence ", el("b", {}, d.overall_data_confidence || "—")), d.fee_confidence ? el("span", {}, "Fee confidence ", el("b", {}, d.fee_confidence)) : null,
       el("span", {}, "Reviewed ", el("b", {}, dateOnly(d.last_reviewed))), d.next_review_due ? el("span", {}, "Next review ", el("b", {}, dateOnly(d.next_review_due))) : null,
-      el("span", { class: "muted" }, "Indicative, from the Saracen Bridge Director Value Database. Confirm any fee with the agent.")));
+      el("span", { class: "muted" }, "Indicative, from The Bridge Director Value Database. Confirm any fee with the agent.")));
 }
 
 /* Term-sheet warnings, grouped by what's wrong, with the fields named (Jon's validator reports one line per field). */
@@ -1572,11 +1528,11 @@ function warningGroups(warnings) {
 
 /* ---------------- results: one view each, used by the tool page and by the Library (15 Oct audit: the Library showed raw JSON) */
 const kpi = (l, v, edge) => el("div", { class: "kpi" + (edge ? " edge" : "") }, el("div", { class: "l" }, l), el("div", { class: "v" }, v));
-/* 1.2.0: producer and EP fees, from Saracen Bridge's producer-fee allowance table (sources checked 21 Oct 2026) */
+/* 1.2.0: producer and EP fees, from The Bridge's producer-fee allowance table (sources checked 21 Oct 2026) */
 const PF_PILL = { rule: "PASS", benchmark: "WARN", actual: "WARN", confirm: "PRELIMINARY", zero: "FAIL", unavailable: "FAIL", uncovered: "PRELIMINARY" };
 function producerFeeResult(a, compact) {
   if (!a) return null;
-  if (a.status === "uncovered") return el("div", { class: "pf small" }, el("span", { class: "pill PRELIMINARY" }, "Producer fees"), " Not in Saracen Bridge's producer-fee table: confirm with the local incentive accountant.");
+  if (a.status === "uncovered") return el("div", { class: "pf small" }, el("span", { class: "pill PRELIMINARY" }, "Producer fees"), " Not in The Bridge's producer-fee table: confirm with the local incentive accountant.");
   const cur = a.currency ? ` ${a.currency}` : "";
   const head = el("div", { class: "pf-head" }, el("span", { class: "pill " + (PF_PILL[a.status] || "WARN") }, a.status_label),
     el("b", {}, a.eligible === null || a.eligible === undefined ? "Eligible amount not settled" : `Eligible ${fmt(a.eligible)}${cur} of ${fmt(a.total_fees)}`),
@@ -1588,8 +1544,8 @@ function producerFeeResult(a, compact) {
     (a.lines || []).filter(l => l.why).length ? el("ul", { class: "pf-list small" }, a.lines.filter(l => l.why).map(l => el("li", {}, `${l.role} (${fmt(l.amount)}): ${l.why}`))) : null,
     (a.needs || []).length ? el("div", { class: "small", style: "color:var(--warn)" }, "Needs: ", a.needs.join(" ")) : null,
     (a.confirm || []).length ? el("div", { class: "small", style: "color:var(--warn)" }, a.confirm.join(" ")) : null,
-    compact ? null : el("details", { class: "small" }, el("summary", {}, "Saracen Bridge's note"), el("p", {}, a.allowance), a.apply ? el("p", {}, a.apply) : null,
-      el("p", { class: "muted" }, `Source: ${a.source || "Saracen Bridge"}; checked ${a.checked}. Have the local incentive accountant confirm the route and any "confirm" entries before locking the finance plan.`)));
+    compact ? null : el("details", { class: "small" }, el("summary", {}, "The Bridge's note"), el("p", {}, a.allowance), a.apply ? el("p", {}, a.apply) : null,
+      el("p", { class: "muted" }, `Source: ${a.source || "The Bridge"}; checked ${a.checked}. Have the local incentive accountant confirm the route and any "confirm" entries before locking the finance plan.`)));
 }
 function incentivesResult(res) {
   return [el("div", { class: "card flush" }, table(["Programme", "Gate", "#Eligible base", "#Gross benefit", "#Tax effect", "#Net"], res.map(r => el("tr", {},
@@ -1599,7 +1555,7 @@ function incentivesResult(res) {
         r.producer_fee ? producerFeeResult(r.producer_fee, true) : null),
       el("td", {}, el("span", { class: "pill " + r.gate }, r.gate)), el("td", { class: "num" }, fmt(r.eligible_base)),
       el("td", { class: "num" }, fmt(r.gross_benefit)), el("td", { class: "num" }, fmt(r.tax_effect)), el("td", { class: "num" }, el("b", {}, fmt(r.net_after_tax))))))),
-    el("p", { class: "muted small" }, "Rules from the Saracen Bridge audited incentive model (26 Aug 2026). Unknown inputs stay unknown and keep a result PRELIMINARY. Confirm with the authority and local advisers before relying on any figure.")];
+    el("p", { class: "muted small" }, "Rules from The Bridge audited incentive model (26 Aug 2026). Unknown inputs stay unknown and keep a result PRELIMINARY. Confirm with the authority and local advisers before relying on any figure.")];
 }
 /* 1.0.8: read a Library script for the Cultural Test's Section A (and B), Jon's answer pack */
 async function bfiReader(box, apply) {
@@ -1649,7 +1605,7 @@ async function bfiReader(box, apply) {
   };
   pick.addEventListener("change", show);
   put(card, el("h2", { style: "margin:0" }, icon("sparkle"), "Read a script for Section A"),
-    el("p", { class: "muted small", style: "margin:6px 0 12px" }, "Saracen Bridge instructions: never award unsupported points; every answer stays with the company to verify, approve and submit."),
+    el("p", { class: "muted small", style: "margin:6px 0 12px" }, "The Bridge instructions: never award unsupported points; every answer stays with the company to verify, approve and submit."),
     el("label", { class: "f" }, "Script", pick), body);
   show();
 }
@@ -1678,7 +1634,7 @@ function financeResult(r) {
 }
 function greenlightResult(r) {
   return [el("div", { class: "kpi edge", style: "max-width:420px" }, el("div", { class: "l" }, "Decision"), el("div", { class: "v" }, r.decision)), (r.reasons || []).map(x => el("p", { class: "note" }, x)),
-    el("p", { class: "muted small" }, "Rules from the Saracen Bridge Film Finance Analyst. The 243-check closing matrix that produces these scores is awaited from Saracen Bridge.")];
+    el("p", { class: "muted small" }, "Rules from The Bridge Film Finance Analyst. The 243-check closing matrix that produces these scores is awaited from The Bridge.")];
 }
 function agreementResult(r, withFiles) {
   if (!r.ok) return [el("p", { class: "note FAIL" }, r.error), (r.problems || []).length ? el("ul", { class: "plain need", style: "margin-top:10px" }, r.problems.map(x => el("li", {}, icon("alert"), el("span", {}, x)))) : null];
@@ -1704,7 +1660,7 @@ const RESULT_VIEWS = {
   incentives: r => incentivesResult(r.outputs.results || []), bfi: r => bfiResult(r.outputs),
   finance: r => r.outputs.termsheet ? termsheetView(r.outputs.termsheet) : financeResult(r.outputs),
   greenlight: r => greenlightResult(r.outputs), agreement: r => agreementResult({ ok: true, ...r.outputs }, false),
-  sales: r => [el("div", { class: "row", style: "margin-bottom:14px" }, el("a", { class: "btn", href: `/api/runs/sales/${r.id}/engine.xlsx` }, icon("download"), "Download the Saracen Bridge engine, filled (.xlsx)"),
+  sales: r => [el("div", { class: "row", style: "margin-bottom:14px" }, el("a", { class: "btn", href: `/api/runs/sales/${r.id}/engine.xlsx` }, icon("download"), "Download The Bridge engine, filled (.xlsx)"),
     el("button", { type: "button", class: "btn primary", onclick: () => { SALES_RUN = r.id; SALES_OPEN = true; location.hash = "#/tool/sales"; } }, "Open in Sales Estimates")), salesResult(r.outputs.valuation)],
 };
 
@@ -1845,7 +1801,7 @@ async function budgetPanel(box) {
         kpi("Allowances, not in the total", base.allowance_lines ? money(cur, base.allowance_total) : "None"),
         kpi("Company moves", res.schedule.base.moves)),
       el("p", { class: "muted small", style: "margin:6px 0 0" }, `Lean / base / conservative at ${["lean", "base", "conservative"].map(s => res.pages_per_day[s]).join(" / ")} pages a day. ${[res.jurisdiction, res.region, `crew tier ${res.tier}`].filter(Boolean).join(", ")}. Built ${savedAt(res.built)}.`),
-      base.unknown_lines ? el("p", { class: "note PRELIMINARY" }, `PRELIMINARY: ${plural(base.unknown_lines, "line")} can't be priced from a script or the Saracen Bridge rate card (fees, negotiated roles, items the card doesn't list). They are not counted as zero. Price them under Lines to price.${base.allowance_lines ? ` ${plural(base.allowance_lines, "of them has", "of them have")} a planning allowance from the card (${money(cur, base.allowance_total)} in all), shown beside the line but kept out of the priced total until you enter a figure.` : ""}`) : el("p", { class: "note PASS" }, "Every line is priced. Still a script-only estimate: confirm with a line producer and production accountant."),
+      base.unknown_lines ? el("p", { class: "note PRELIMINARY" }, `PRELIMINARY: ${plural(base.unknown_lines, "line")} can't be priced from a script or The Bridge rate card (fees, negotiated roles, items the card doesn't list). They are not counted as zero. Price them under Lines to price.${base.allowance_lines ? ` ${plural(base.allowance_lines, "of them has", "of them have")} a planning allowance from the card (${money(cur, base.allowance_total)} in all), shown beside the line but kept out of the priced total until you enter a figure.` : ""}`) : el("p", { class: "note PASS" }, "Every line is priced. Still a script-only estimate: confirm with a line producer and production accountant."),
       (res.warnings || []).map(w => el("p", { class: "note " + (/no scenes/i.test(w) ? "FAIL" : "PRELIMINARY") }, w)),
       el("div", { class: "row", style: "margin:16px 0 4px" }, el("a", { class: "btn", href: `/api/runs/schedule/${pick.value}/budget.xlsx` }, icon("download"), "Download the workbook (.xlsx)")),
       el("div", { class: "card flush full", style: "margin-top:16px" }, el("h2", { style: "padding:20px 20px 0" }, `Top sheet (${cur})`),
@@ -1871,7 +1827,7 @@ async function budgetPanel(box) {
       ["Day out of days", d => addKids(d, el("div", { class: "card flush" }, table(["Character", "#Work days", "#First", "#Last", "#Holds"],
         res.dood.map(c => el("tr", {}, el("td", {}, el("b", {}, c.name)), el("td", { class: "num" }, c.work_days), el("td", { class: "num" }, c.first), el("td", { class: "num" }, c.last), el("td", { class: "num" }, c.hold_days))))))],
       ["Assumptions", d => addKids(d, el("ul", { class: "plain", style: "line-height:1.7" }, res.assumptions.map(a => el("li", {}, a))),
-        (res.labour_rules || []).length ? [el("h2", { style: "margin-top:20px" }, `Payroll rules on the Saracen Bridge ${res.jurisdiction} card`), el("p", { class: "muted small" }, "For the payroll load % (fringes)."),
+        (res.labour_rules || []).length ? [el("h2", { style: "margin-top:20px" }, `Payroll rules on The Bridge ${res.jurisdiction} card`), el("p", { class: "muted small" }, "For the payroll load % (fringes)."),
           el("ul", { class: "plain small", style: "line-height:1.6" }, res.labour_rules.map(r => el("li", {}, el("b", {}, r.topic), ": ", r.rule || "", r.treatment ? ` (${r.treatment})` : "")))] : null)],
     ]);
   };
@@ -1879,7 +1835,7 @@ async function budgetPanel(box) {
     el("div", { class: "row", style: "margin-top:12px;align-items:flex-end" }, f("Pages a day: lean", pace.lean), f("base", pace.base), f("conservative", pace.conservative),
       f("Payroll load %", fringe), f("Background a day", bg), f("VFX shots", vfx),
       el("button", { type: "button", class: "btn primary", onclick: ev => go(ev.currentTarget) }, icon("schedule"), "Build schedule and budget")),
-    el("p", { class: "muted small", style: "margin:10px 0 0" }, "Rates from the Saracen Bridge 2026 rate cards and its chart of accounts. Anything a script can't tell you stays Unknown, never zero."),
+    el("p", { class: "muted small", style: "margin:10px 0 0" }, "Rates from The Bridge 2026 rate cards and its chart of accounts. Anything a script can't tell you stays Unknown, never zero."),
     elBox, out);
   await restore();
 }
@@ -1903,7 +1859,7 @@ function elementsBox(r, refresh) {
           el("div", { style: "margin-top:10px" }, hits.map(([k, v]) => el("div", { class: "small", style: "margin-top:6px" }, el("b", {}, v.label), ": ",
             v.items ? v.items.slice(0, 12).map(i => `${i.item} (sc ${i.scenes.slice(0, 6).join(", ")})`).join("; ") + (v.items.length > 12 ? ` and ${v.items.length - 12} more` : "")
               : `scenes ${v.scenes.slice(0, 20).join(", ")}${v.total !== undefined ? `, ${fmt(v.total)} in all` : ""}`))))]
-        : [el("div", {}, "Elements not tagged yet"), el("div", { class: "sub" }, "Gemma reads every scene for stunts, effects, vehicles, weapons, animals, background, special make-up, child performers and special equipment. Build the budget afterwards and it prices them from the Saracen Bridge rate card, or marks them to quote.")],
+        : [el("div", {}, "Elements not tagged yet"), el("div", { class: "sub" }, "Gemma reads every scene for stunts, effects, vehicles, weapons, animals, background, special make-up, child performers and special equipment. Build the budget afterwards and it prices them from The Bridge rate card, or marks them to quote.")],
       watch),
     modeSwitch(), el("button", { type: "button", class: "btn sm primary", onclick: tag }, icon("sparkle"), e ? "Tag again" : "Tag elements"));
 }
@@ -1949,7 +1905,7 @@ function salesResult(res) {
   const valued = res.territories.filter(t => t.status === "Complete").length;
   return [el("div", { class: "kpis" }, kpi("Gross Ask", usdFull(s.ask)), kpi("Expected Close", usdFull(s.expected), true), kpi("Gross Take", usdFull(s.take)), kpi("Net producer receipts", usdFull(s.net_producer_receipts))),
     el("p", { class: "muted small", style: "margin:6px 0 0" }, `${valued} of ${res.territories.length} territories valued · valuation date ${s.valuation_date} · USD · ${s.report || "Producer-facing"}. Intake ${pct(s.intake_completeness)} complete; cast factor ${fmt(s.cast_factor, 2)}, director factor ${fmt(s.director_factor, 2)}, package factor ${fmt(s.package_factor, 2)}.`),
-    !valued ? el("p", { class: "note PRELIMINARY" }, "No territory has a value yet. The Saracen Bridge engine values a territory only from deal evidence, public buyer-economics proxies, or a documented worldwide anchor. Add evidence below.") : null,
+    !valued ? el("p", { class: "note PRELIMINARY" }, "No territory has a value yet. The Bridge engine values a territory only from deal evidence, public buyer-economics proxies, or a documented worldwide anchor. Add evidence below.") : null,
     [["order", "Ask ≥ Expected ≥ Take"], ["fx", "Every deal converted to USD"], ["selection", "Every selected deal valid"]].map(([k, l]) => res.controls[k] === "FAIL" ? el("p", { class: "note FAIL" }, `Control failed: ${l}.`) : null),
     (res.flags || []).map(x => el("p", { class: "note PRELIMINARY" }, x)),
     el("div", { class: "card flush", style: "margin-top:16px" }, el("h2", { style: "padding:20px 20px 0" }, "Territories (USD)"),
@@ -1963,9 +1919,9 @@ function salesResult(res) {
         el("td", { class: "num" }, fmt(x.gross)), el("td", { class: "num" }, fmt(x.commission)), el("td", { class: "num" }, fmt(x.expenses)), el("td", { class: "num" }, fmt(x.collection)),
         el("td", { class: "num" }, el("b", {}, fmt(x.net))), el("td", { class: "num" }, x.coverage === "" ? "—" : pct(x.coverage))))),
       el("p", { class: "small", style: "padding:0 20px 16px" }, `Budget ${usdFull(f.budget_usd)}; net finance requirement ${usdFull(f.requirement_usd)}. Lender test: unsold Take ${usdFull(f.unsold_take)}, bankable value ${usdFull(f.bankable)}: `, el("b", {}, f.lender_result || "—"), ".")),
-    el("p", { class: "muted small" }, "This is an independent indicative valuation produced by Saracen Bridge Analytics using available market evidence, comparable-title performance, package analysis and proprietary modelling. It is not a formal sales-agent estimate, distributor offer or guarantee of sales performance. Territory values should be validated through direct buyer and recognised sales-agent market testing before being relied upon for binding financing, lending or production decisions.")];
+    el("p", { class: "muted small" }, "This is an independent indicative valuation produced by The Bridge using available market evidence, comparable-title performance, package analysis and proprietary modelling. It is not a formal sales-agent estimate, distributor offer or guarantee of sales performance. Territory values should be validated through direct buyer and recognised sales-agent market testing before being relied upon for binding financing, lending or production decisions.")];
 }
-/* an existing estimate beside the Saracen Bridge valuation, in USD at the engine's rates (1.1.6) */
+/* an existing estimate beside The Bridge valuation, in USD at the engine's rates (1.1.6) */
 function estimateCompare(e, res) {
   if (!e || !(e.rows || []).length || !res) return null;
   const rate = (SALES_OPTS && SALES_OPTS.fx && SALES_OPTS.fx[e.currency]) || 1;
@@ -1977,8 +1933,8 @@ function estimateCompare(e, res) {
   const tot = k => e.rows.reduce((s, x) => s + (usdOf(x[k]) || 0), 0);
   return el("div", { class: "card flush", style: "margin-top:16px" },
     el("h2", { style: "padding:20px 20px 0" }, `Beside ${e.company || "the existing estimate"}${e.date ? ` (${e.date})` : ""}`),
-    el("p", { class: "muted small", style: "padding:0 20px" }, `Their figures in USD${e.currency !== "USD" ? ` (from ${e.currency} at the engine's rate)` : ""}. Difference is their ask against the Saracen Bridge ask. Their total: ask ${usdFull(tot("ask"))}, take ${usdFull(tot("take"))}.`),
-    table(["Territory", "#Their ask", "#Their take", "#Saracen Bridge ask", "#Saracen Bridge take", "#Difference"], rows));
+    el("p", { class: "muted small", style: "padding:0 20px" }, `Their figures in USD${e.currency !== "USD" ? ` (from ${e.currency} at the engine's rate)` : ""}. Difference is their ask against The Bridge ask. Their total: ask ${usdFull(tot("ask"))}, take ${usdFull(tot("take"))}.`),
+    table(["Territory", "#Their ask", "#Their take", "#The Bridge ask", "#The Bridge take", "#Difference"], rows));
 }
 async function valuationPanel(box) {
   const wait = el("div", { class: "clapper" }); box.append(wait);
@@ -1995,7 +1951,7 @@ async function valuationPanel(box) {
   const form = el("div", {}), out = el("div", { style: "margin-top:22px" });
   const sel = (key, opts) => ({ key, type: "select", options: opts });
   /* Tim's genre list (20 Oct, 1.1.2): Genre, then the Subgenres of that genre. A value saved before keeps its place
-     in the list, so an older valuation shows what it had. The Saracen Bridge engine uses the genre in its narrative only. */
+     in the list, so an older valuation shows what it had. The Bridge engine uses the genre in its narrative only. */
   const GENRES = SALES_OPTS.genres || [], GENRE_NAMES = GENRES.map(g => g.genre);
   const subsOf = g => (GENRES.find(x => x.genre === g) || {}).subgenres || [];
   const withCurrent = (opts, v) => v && !opts.includes(v) ? [...opts, v] : opts;
@@ -2022,7 +1978,7 @@ async function valuationPanel(box) {
     return { genre, subgenre: sub, secondary_genre: second };
   };
   /* Tim's intake changes (22 Oct, 1.1.3): Feature or Episodic first; the release models follow from it; festivals are
-     ticked from a list; script status and sales stage are chosen. The Saracen Bridge engine uses these for narrative only. */
+     ticked from a list; script status and sales stage are chosen. The Bridge engine uses these for narrative only. */
   const CH = SALES_OPTS.choices || {};
   const fmt = () => P.intake.format || "Feature";
   const releaseOpts = () => (CH.release_model || {})[fmt()] || L.release_model || [];
@@ -2093,7 +2049,7 @@ async function valuationPanel(box) {
       if (e) return put(wrap, el("div", { class: "row", style: "align-items:center;gap:10px" }, el("span", { class: "pill PASS" }, icon("check"), "Existing estimate kept"),
         el("span", { class: "small" }, `${e.company || "Sales company not named"}${e.date ? `, ${e.date}` : ""}: ${plural(e.rows.length, "territory", "territories")}, ask ${money(cur(e), e.total.ask)}, take ${money(cur(e), e.total.take)}`),
         el("button", { type: "button", class: "btn sm quiet", onclick: () => { P.existing_estimate = null; show(); } }, "Remove")),
-        el("p", { class: "muted small", style: "margin:6px 0 0" }, "Set beside the Saracen Bridge valuation, territory by territory, when you value. It doesn't change the valuation: an estimate is a sales company's opinion, not a deal."));
+        el("p", { class: "muted small", style: "margin:6px 0 0" }, "Set beside The Bridge valuation, territory by territory, when you value. It doesn't change the valuation: an estimate is a sales company's opinion, not a deal."));
       const file = el("input", { type: "file", accept: ".xlsx,.xlsm,.csv,.tsv,.txt,.docx,.pdf", "aria-label": "Existing sales estimate file" });
       const ingest = el("button", { type: "button", class: "btn sm primary", onclick: async () => {
         if (!file.files[0]) return toast("info", "Choose the estimate file first");
@@ -2124,7 +2080,7 @@ async function valuationPanel(box) {
         const kept = rows.filter(x => x.territory);
         P.existing_estimate = { file: r.file, company: company.value.trim(), date: date.value, currency: currency.value, rows: kept,
           total: { ask: kept.reduce((a, x) => a + (x.ask || 0), 0), take: kept.reduce((a, x) => a + (x.take || 0), 0) } };
-        show(); toast("ok", "Existing estimate kept", "Value the film to see it beside the Saracen Bridge figures.");
+        show(); toast("ok", "Existing estimate kept", "Value the film to see it beside The Bridge figures.");
       };
       put(wrap, el("div", { class: "card", style: "margin-top:6px" },
         el("h3", { style: "margin-top:0" }, `Read from ${r.file}: ${plural(r.rows.length, "territory", "territories")}`),
@@ -2186,10 +2142,10 @@ async function valuationPanel(box) {
         SALES_OPTS.intake.flatMap(f => [el("label", { class: "f", style: ["logline", "hook", "cast_summary", "rights_summary", "audience", "festival", "sales_feedback", "release_model"].includes(f.key) ? "flex:1 1 100%" : "flex:1 1 200px" },
           labelOf(f) + (f.required ? "" : " (optional)"), sp[f.key] || (f.key === "logline" ? textArea(P.intake, "logline") : input(P.intake, f.key, Object.assign({ numeric: f.numeric }, fieldKind[f.key] || {})))),
           f.key === "genre" ? el("label", { class: "f", style: "flex:1 1 200px" }, "Secondary genre (optional)", sp.secondary_genre) : null]))], true),
-      section("Package", "cast and director from the Saracen Bridge databases, with attachment status", [actorsDL.dl, dirDL.dl,
+      section("Package", "cast and director from The Bridge databases, with attachment status", [actorsDL.dl, dirDL.dl,
         pkgMissing() ? el("div", { class: "notice", style: "margin-bottom:14px" }, el("div", { class: "ic" }, icon("users")),
           el("div", { class: "grow" }, el("div", {}, `${plural(pkgMissing(), "name")} attached on the Actors and Directors tabs ${pkgMissing() === 1 ? "isn't" : "aren't"} in this valuation yet`)),
-          el("button", { type: "button", class: "btn sm primary", onclick: () => { takePackage(); draw(); toast("ok", "Package added", "Value with the Saracen Bridge engine to see the estimate."); } }, "Add them")) : null,
+          el("button", { type: "button", class: "btn sm primary", onclick: () => { takePackage(); draw(); toast("ok", "Package added", "Value with The Bridge engine to see the estimate."); } }, "Add them")) : null,
         /* Tim, 27 Oct (1.1.5): the casting director comes before the actors */
         el("div", { class: "row", style: "align-items:flex-end;margin-bottom:6px" }, el("label", { class: "f", style: "flex:0 1 380px" }, "Casting director (optional)",
           input(P.intake, "casting_director"))),
@@ -2202,7 +2158,7 @@ async function valuationPanel(box) {
       section("Evidence", "what the engine values from: deals, public proxies, or a worldwide anchor", [
         el("div", { class: "row", style: "align-items:flex-end" }, el("label", { class: "f" }, "Analyst worldwide anchor (USD)", input(P.anchor, "usd", { numeric: true }, 160)),
           el("label", { class: "f", style: "flex:1 1 320px" }, "Basis for the anchor", input(P.anchor, "note"))),
-        el("p", { class: "muted small" }, "Expected Close before package and market adjustments, from documented public comparables. The Saracen Bridge engine allocates it by its territory weights at grade D, and only where no deal or proxy evidence exists."),
+        el("p", { class: "muted small" }, "Expected Close before package and market adjustments, from documented public comparables. The Bridge engine allocates it by its territory weights at grade D, and only where no deal or proxy evidence exists."),
         el("h2", { style: "margin-top:18px" }, "Comparable films"), editTable([{ key: "id", label: "ID", width: 60 }, { key: "title", label: "Title", width: 200 }, { key: "year", label: "Year", type: "number", width: 80 },
           { key: "genre", label: "Genre", type: "select", options: GENRE_NAMES.length ? GENRE_NAMES : L.genre_profile || [] }, { key: "source", label: "Source", width: 160 }], P.films, { addLabel: "Add a film", newRow: d => ({ id: nextId(d, "F") }) }),
         el("h2", { style: "margin-top:18px" }, "Deals (verified transactions)"), editTable([{ key: "id", label: "ID", width: 60 }, { key: "film_id", label: "Film", type: "select", options: films },
@@ -2219,7 +2175,7 @@ async function valuationPanel(box) {
           { key: "rights_factor", label: "Rights match", type: "number", width: 70 }, { key: "relevance", label: "Relevance", type: "number", width: 70 }, { key: "source_weight", label: "Source weight", type: "number", width: 70 },
           { key: "include", label: "Use", type: "select", options: ["Y", "N"] }, { key: "source", label: "Source", width: 140 }], P.proxies,
           { addLabel: "Add a proxy", newRow: d => ({ id: nextId(d, "P"), include: "Y", rights_factor: 1 }) }),
-        el("p", { class: "muted small" }, "Each deal and proxy goes into its territory's selection (up to 10 each) with adjustment factors of 1, as the Saracen Bridge workbook ships. Change factors in the workbook download for now.")]),
+        el("p", { class: "muted small" }, "Each deal and proxy goes into its territory's selection (up to 10 each) with adjustment factors of 1, as The Bridge workbook ships. Change factors in the workbook download for now.")]),
       section("Rights", "availability, sales and offers by territory", editTable([{ key: "territory", label: "Territory", width: 200 }, { key: "available", label: "Available", type: "select", options: ["Y", "N"] },
         { key: "status", label: "Sale status", type: "select", options: L.sale_status || [] }, { key: "offer_currency", label: "Currency", type: "select", options: L.currencies || [] },
         { key: "offer_amount", label: "Sale / offer", type: "number", width: 110 }, { key: "buyer", label: "Buyer", width: 140 }], rightsRows, { empty: "" })),
@@ -2230,15 +2186,15 @@ async function valuationPanel(box) {
   };
   const value = async btn => {
     btn.disabled = true;
-    put(out, el("div", { class: "muted small", style: "margin-bottom:8px" }, "Running the Saracen Bridge Sales Valuation Engine… the first run after starting the Studio takes up to a minute."), el("div", { class: "clapper" }));
+    put(out, el("div", { class: "muted small", style: "margin-bottom:8px" }, "Running The Bridge Sales Valuation Engine… the first run after starting the Studio takes up to a minute."), el("div", { class: "clapper" }));
     try {
       const rights = Object.fromEntries(Object.entries(P.rights).map(([t, r]) => { const x = Object.assign({}, r); delete x.territory; return [t, x]; }).filter(([, r]) => Object.values(r).some(v => v !== null && v !== "" && v !== undefined)));
       const res = await api.post("/api/tools/sales/value", { run_id: runId, project: Object.assign({}, P, { rights }) });
       runId = SALES_RUN = res.run_id;
       if (![...pick.options].some(o => o.value === runId)) pick.append(el("option", { value: runId, selected: true }, res.title));
       pick.value = runId;
-      put(out, el("div", { class: "row", style: "margin-bottom:14px" }, el("a", { class: "btn", href: `/api/runs/sales/${runId}/engine.xlsx` }, icon("download"), "Download the Saracen Bridge engine, filled (.xlsx)")), salesResult(res), estimateCompare(P.existing_estimate, res));
-      toast("ok", "Valued with the Saracen Bridge engine", `${res.territories.filter(t => t.status === "Complete").length} territories valued. Saved in the Library.`);
+      put(out, el("div", { class: "row", style: "margin-bottom:14px" }, el("a", { class: "btn", href: `/api/runs/sales/${runId}/engine.xlsx` }, icon("download"), "Download The Bridge engine, filled (.xlsx)")), salesResult(res), estimateCompare(P.existing_estimate, res));
+      toast("ok", "Valued with The Bridge engine", `${res.territories.filter(t => t.status === "Complete").length} territories valued. Saved in the Library.`);
     } catch (e) { put(out, errBox(e)); }
     finally { btn.disabled = false; }
   };
@@ -2248,7 +2204,7 @@ async function valuationPanel(box) {
     const r = await api.get(`/api/runs/sales/${id}`);
     P = Object.assign(blank(), r.inputs || {});
     draw();
-    put(out, r.outputs && r.outputs.valuation ? [el("div", { class: "row", style: "margin-bottom:14px" }, el("a", { class: "btn", href: `/api/runs/sales/${id}/engine.xlsx` }, icon("download"), "Download the Saracen Bridge engine, filled (.xlsx)")), salesResult(r.outputs.valuation), estimateCompare(P.existing_estimate, r.outputs.valuation)] : null);
+    put(out, r.outputs && r.outputs.valuation ? [el("div", { class: "row", style: "margin-bottom:14px" }, el("a", { class: "btn", href: `/api/runs/sales/${id}/engine.xlsx` }, icon("download"), "Download The Bridge engine, filled (.xlsx)")), salesResult(r.outputs.valuation), estimateCompare(P.existing_estimate, r.outputs.valuation)] : null);
   };
   pick.addEventListener("change", () => load(pick.value));
   from.addEventListener("change", async () => {
@@ -2261,14 +2217,14 @@ async function valuationPanel(box) {
     toast("info", "Filled from the Library", (got.length ? `Took the ${got.join(", ")}.` : "") +
       (pre.logline ? "" : " No coverage for this script yet: write its coverage in Script Coverage and the logline and synopsis come with it."));
   });
-  box.append(el("p", { class: "muted", style: "margin:0 0 14px" }, "The Saracen Bridge Sales Valuation Engine v4.1, run exactly as his workbook calculates. It values each territory from verified deals, public buyer-economics proxies, or a documented worldwide anchor, and never from the budget alone."),
+  box.append(el("p", { class: "muted", style: "margin:0 0 14px" }, "The Bridge Sales Valuation Engine v4.1, run exactly as his workbook calculates. It values each territory from verified deals, public buyer-economics proxies, or a documented worldwide anchor, and never from the budget alone."),
     el("div", { class: "row", style: "align-items:flex-end" }, el("label", { class: "f", style: "flex:1 1 260px" }, "Valuation", pick), el("label", { class: "f", style: "flex:1 1 260px" }, "Prefill", from)),
-    form, el("div", { class: "row", style: "margin-top:18px" }, el("button", { type: "button", class: "btn primary", onclick: ev => value(ev.currentTarget) }, icon("sparkle"), "Value with the Saracen Bridge engine")), out);
+    form, el("div", { class: "row", style: "margin-top:18px" }, el("button", { type: "button", class: "btn primary", onclick: ev => value(ev.currentTarget) }, icon("sparkle"), "Value with The Bridge engine")), out);
   if (runId) await load(runId); else draw();
   if (SALES_PKG_APPLY) {                                   /* arrived from "Value this package" */
     SALES_PKG_APPLY = false; takePackage(); draw();
     const pk = salesPkg();
-    toast("ok", "Package added to the valuation", `${plural(pk.actors.length, "actor")} and ${plural(pk.directors.length, "director")} are in the Package section. Add the evidence, then Value with the Saracen Bridge engine.`);
+    toast("ok", "Package added to the valuation", `${plural(pk.actors.length, "actor")} and ${plural(pk.directors.length, "director")} are in the Package section. Add the evidence, then Value with The Bridge engine.`);
     form.querySelector("details:nth-of-type(2)")?.setAttribute("open", "");
   }
 }
@@ -2276,7 +2232,7 @@ async function valuationPanel(box) {
 /* ---------------- tool panels ---------------- */
 /* ---------------- Casting Director (1.1.6) ----------------
    Tim, 27 Oct: casting suggestions for a broken-down script. Roles from the breakdown, each read by the AI (gender,
-   playing age, a breakdown line) and shortlisted from the Saracen Bridge Actor Value Database only. */
+   playing age, a breakdown line) and shortlisted from The Bridge Actor Value Database only. */
 let CASTING_RUN = null, CASTING_TAB = 0;
 async function castingPanel(box) {
   const wait = el("div", { class: "clapper" }); box.append(wait);
@@ -2339,7 +2295,7 @@ async function castingPanel(box) {
     const doSearch = async () => {
       const q = sIn.value.trim(), my = ++seq; if (q.length < 2) return put(sOut, q ? el("p", { class: "muted small", style: "margin:8px 0 0" }, "Type at least two letters.") : null);
       put(sOut, el("div", { class: "clapper sm", style: "margin-top:10px" })); let res; try { res = await api.get(`/api/casting/${pick.value}/search?q=${encodeURIComponent(q)}`); } catch (e) { return my === seq && put(sOut, errBox(e)); }
-      if (my === seq) put(sOut, res.actors.length ? el("div", { class: "card flush", style: "margin-top:10px" }, table(CAST_COLS, res.actors.map(a => castRow(a, null, null)))) : el("p", { class: "note PRELIMINARY", style: "margin-top:10px" }, `No valued actor matching “${q}” in the Saracen Bridge database.`), unvaluedTable(res.unvalued, "actor"));
+      if (my === seq) put(sOut, res.actors.length ? el("div", { class: "card flush", style: "margin-top:10px" }, table(CAST_COLS, res.actors.map(a => castRow(a, null, null)))) : el("p", { class: "note PRELIMINARY", style: "margin-top:10px" }, `No valued actor matching “${q}” in The Bridge database.`), unvaluedTable(res.unvalued, "actor"));
     };
     sIn.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(doSearch, 250); }); sIn.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(timer); doSearch(); } });
     return el("div", { class: "card" }, el("div", { class: "row", style: "justify-content:space-between;align-items:center;gap:10px" }, el("h2", { style: "margin:0" }, "Actors for this film"), el("div", { class: "row", style: "gap:12px;align-items:center" }, el("span", { class: "small muted" }, `${fmt(D.considered)} actors in the database · ${data.budget_usd ? `${fmt(D.fit)} fit this budget` : "add the budget to narrow them"}`), who)),
@@ -2377,7 +2333,7 @@ async function castingPanel(box) {
       const fit = a => { const no = [a.fits.gender ? null : `${a.gender}, the part is read as ${r.gender}`, a.fits.age ? null : `plays ${a.playing_age}, outside the part's age`, a.fits.budget ? null : "needs a bigger budget"].filter(Boolean);
         return el("div", { class: "small", style: "margin-top:4px" }, no.length ? el("span", { style: "color:var(--warn)" }, `Outside the reading: ${no.join("; ")}`) : el("span", { class: "pill PASS" }, "Fits the reading")); };
       put(sOut, res.actors.length ? el("div", { class: "card flush", style: "margin-top:10px" }, table(["Actor", "Tier", "#Value", "Fee range", "Budget", "Genres", "Why", ""], res.actors.map(a => actorRow(a, fit(a)))))
-        : el("p", { class: "note PRELIMINARY", style: "margin-top:10px" }, `No valued actor matching “${q}” in the Saracen Bridge database.`), unvaluedTable(res.unvalued, "actor"));
+        : el("p", { class: "note PRELIMINARY", style: "margin-top:10px" }, `No valued actor matching “${q}” in The Bridge database.`), unvaluedTable(res.unvalued, "actor"));
     };
     sIn.addEventListener("input", () => { clearTimeout(sTimer); sTimer = setTimeout(doSearch, 250); });
     sIn.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(sTimer); doSearch(); } });
@@ -2399,14 +2355,14 @@ async function castingPanel(box) {
   };
   /* 1.4.0: names from Wikidata the valued databases don't hold yet: facts only, marked not yet valued */
   const unvaluedTable = (list, kind) => list && list.length ? el("div", { style: "margin-top:12px" },
-    el("p", { class: "small muted", style: "margin:0 0 6px" }, `Not yet valued: from Wikidata, facts only. They get a value when the Saracen Bridge ${kind} formula scores them.`),
+    el("p", { class: "small muted", style: "margin:0 0 6px" }, `Not yet valued: from Wikidata, facts only. They get a value when The Bridge ${kind} formula scores them.`),
     el("div", { class: "card flush" }, table(["Name", "Born", "Nationality", "#Films", "Latest", "IMDb", ""], list.map(p => el("tr", {},
       el("td", {}, el("b", {}, p.name), el("div", {}, el("span", { class: "pill PRELIMINARY" }, "not yet valued"))), el("td", { class: "small" }, p.born || "—"),
       el("td", { class: "small" }, p.nationality || "—"), el("td", { class: "num" }, p.films), el("td", { class: "small" }, p.last_film_year || "—"),
       el("td", { class: "small" }, p.imdb_id ? el("a", { href: `https://www.imdb.com/name/${p.imdb_id}/`, target: "_blank", rel: "noopener" }, p.imdb_id) : "—"),
       el("td", {}, pkgFind(kind === "director" ? "directors" : "actors", p.name) ? el("span", { class: "pill PASS" }, icon("check"), "In the package")
         : el("button", { type: "button", class: "btn sm", onclick: ev => { pkgAttach(kind === "director" ? "directors" : "actors", p.name, "Wish list"); toast("ok", `${p.name} added as Wish list`, "Not yet valued, so they count for nothing in the estimate until scored."); ev.currentTarget.replaceWith(el("span", { class: "pill PASS" }, icon("check"), "In the package")); } }, icon("plus"), "Add to package"))))))) : null;
-  /* 1.4.0 (Tim, 21 Dec: "we need a director catagory just like cast"): the director, from the Saracen Bridge Director
+  /* 1.4.0 (Tim, 21 Dec: "we need a director catagory just like cast"): the director, from The Bridge Director
      database, matched on the film's budget (their fee and proven budget range) and genre, best core score first. */
   const dirAdd = d => pkgFind("directors", d.director) ? el("span", { class: "pill PASS" }, icon("check"), "In the package")
     : el("button", { type: "button", class: "btn sm", onclick: () => { pkgAttach("directors", d.director, "Wish list"); toast("ok", `${d.director} added as Wish list`, "Director. Value the package in Sales Estimates when it's ready."); render(); } }, icon("plus"), "Add to package");
@@ -2431,7 +2387,7 @@ async function castingPanel(box) {
       let res; try { res = await api.get(`/api/casting/${pick.value}/search?who=director&q=${encodeURIComponent(q)}`); } catch (e) { return my === seq && put(sOut, errBox(e)); }
       if (my !== seq) return;
       put(sOut, res.directors.length ? el("div", { class: "card flush", style: "margin-top:10px" }, table(["Director", "Tier", "#Score", "Fee range", "Budgets", "Genres", "Why", ""], res.directors.map(dirRow)))
-        : el("p", { class: "note PRELIMINARY", style: "margin-top:10px" }, `No valued director matching “${q}” in the Saracen Bridge database.`), unvaluedTable(res.unvalued, "director"));
+        : el("p", { class: "note PRELIMINARY", style: "margin-top:10px" }, `No valued director matching “${q}” in The Bridge database.`), unvaluedTable(res.unvalued, "director"));
     };
     sIn.addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(doSearch, 250); });
     sIn.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); clearTimeout(timer); doSearch(); } });
@@ -2477,7 +2433,7 @@ async function castingPanel(box) {
       data.budget_usd ? el("p", { class: "muted small", style: "margin:8px 0 0" }, data.top_tier ? `This budget carries tier ${data.top_tier} at the top. On “Best fit for the budget”, leads are paired from tier ${data.top_tier} down and supporting parts from one tier below.` : "No tier in the database fits this budget.")
         : el("p", { class: "muted small", style: "margin:8px 0 0" }, "Add the budget to pair by tier: without it every tier is open, and the biggest names come first."),
       casts,
-      el("p", { class: "muted small", style: "margin-top:18px" }, "Suggestions come only from the Saracen Bridge Actor Value Database, matched on gender and playing-age band, then paired by tier level (from the budget, or the level you choose), with the film's genre first. Search by name under any part to put your own choice forward. Fees, values and budget floors are the database's indicative figures; availability and interest are not known. Nobody is attached: a suggestion goes to the package as Wish list, which counts for nothing in the estimate until the deal moves. Size of part is read from the script (lead: one of the two largest parts in a quarter or more of the scenes; supporting: 8% or more, or 15 speeches)."));
+      el("p", { class: "muted small", style: "margin-top:18px" }, "Suggestions come only from The Bridge Actor Value Database, matched on gender and playing-age band, then paired by tier level (from the budget, or the level you choose), with the film's genre first. Search by name under any part to put your own choice forward. Fees, values and budget floors are the database's indicative figures; availability and interest are not known. Nobody is attached: a suggestion goes to the package as Wish list, which counts for nothing in the estimate until the deal moves. Size of part is read from the script (lead: one of the two largest parts in a quarter or more of the scenes; supporting: 8% or more, or 15 speeches)."));
   };
   box.append(el("div", { class: "row", style: "align-items:flex-end" },
     el("label", { class: "f", style: "flex:1 1 320px" }, "Script", pick), el("label", { class: "f", style: "flex:0 1 220px" }, "Genre", genre),
@@ -2551,7 +2507,7 @@ const PANELS = {
           el("div", { class: "row", style: "margin-top:16px;align-items:center" }, modeSwitch(),
             el("button", { type: "button", class: "btn primary", onclick: async ev => {
               const b = ev.currentTarget; b.disabled = true;
-              try { const a = await api.post("/api/tools/lookbook/analyse", { run_ids: [r.run_id], mode: MODE }); toast("ai", "Look book queued", `Gemma looks at every page, then writes the Saracen Bridge 16-section analysis. On ${runsOn()}.`); q.draw(); pollJobs(); }
+              try { const a = await api.post("/api/tools/lookbook/analyse", { run_ids: [r.run_id], mode: MODE }); toast("ai", "Look book queued", `Gemma looks at every page, then writes The Bridge 16-section analysis. On ${runsOn()}.`); q.draw(); pollJobs(); }
               catch (e) { toast("bad", "Couldn't start the analysis", e.message); b.disabled = false; }
             } }, icon("sparkle"), "Analyse this look book"))));
       } catch (e) { put(out); toast("bad", "Couldn't read the deck", e.message); }
@@ -2594,7 +2550,7 @@ const PANELS = {
               el("td", { class: "role" }, el("b", {}, x.role), el("div", { class: "small muted" }, [x.department, x.production_type].filter(Boolean).join(" · ")), x.local_role ? el("div", { class: "small muted" }, x.local_role) : null),
               x.negotiated ? el("td", { colspan: 5, class: "small muted" }, "Negotiated: ", x.notes || "no card rate") : ["d1", "d2", "d3", "d4", "week"].map(k => el("td", { class: "num" }, fmt(x[k]))),
               el("td", { title: x.rate_status || null }, check(x.validation_status)))))),
-            el("p", { class: "muted small" }, "From the Saracen Bridge 2026 rate cards. Quote means a market or negotiated figure: confirm with the union card or a quote before budgeting. Hover a row for its basis and notes."));
+            el("p", { class: "muted small" }, "From The Bridge 2026 rate cards. Quote means a market or negotiated figure: confirm with the union card or a quote before budgeting. Hover a row for its basis and notes."));
         } catch (e) { put(out, errBox(e)); }
       };
       let timer;
@@ -2634,7 +2590,7 @@ const PANELS = {
       ? el("b", { style: "font-size:18px" }, `${r.result.adjustedScore}`, el("span", { class: "muted small" }, "/100")) : el("span", { class: "muted small" },
         { NEEDS_REVIEW: "Genre fit unverified", SCOPE_MISMATCH: "Score unavailable for this mandate", INVALID_INPUT: "Unrated" }[(r.result || {}).status] || "—");
     const links = a => (a.sourceUrls || []).map(u => el("a", { href: u, target: "_blank", rel: "noopener", class: "small", style: "margin-left:8px" }, "profile"));
-    box.append(el("p", { class: "muted", style: "margin:0 0 14px" }, "The Saracen Bridge register of sales companies, scored for a film by his specification: the base score, reduced where the company fits the film's genre less well. Base scores and fits are provisional internal assessments, not measured sales success, estimate accuracy or payment reliability, and they never change the valuation's figures."));
+    box.append(el("p", { class: "muted", style: "margin:0 0 14px" }, "The Bridge register of sales companies, scored for a film by his specification: the base score, reduced where the company fits the film's genre less well. Base scores and fits are provisional internal assessments, not measured sales success, estimate accuracy or payment reliability, and they never change the valuation's figures."));
     tabs(box, [["Compare for a film", async b => {
       const { runs } = await api.get("/api/runs?tool=sales&limit=200");
       let project = AGENTS_PROJECT && runs.some(r => r.id === AGENTS_PROJECT) ? AGENTS_PROJECT : (runs[0] || {}).id || "", scope = "INTERNATIONAL_SALES";
@@ -2743,7 +2699,7 @@ const PANELS = {
       const h = await api.get("/api/agents/history");
       put(b, h.length ? el("div", { class: "card flush" }, table(["When", "Company", "Field", "Was", "Now", "By", "Reason", "Data version"], h.map(e => el("tr", {},
         el("td", { class: "small" }, e.at), el("td", {}, e.agent_id), el("td", {}, e.field), el("td", {}, String(e.old ?? "Unrated")), el("td", {}, String(e.new ?? "Unrated")),
-        el("td", {}, e.editor), el("td", { class: "small" }, e.reason), el("td", { class: "small muted" }, e.data_version))))) : el("p", { class: "muted" }, "No edits yet: the register is as Saracen Bridge seeded it on 21 October 2026."));
+        el("td", {}, e.editor), el("td", { class: "small" }, e.reason), el("td", { class: "small muted" }, e.data_version))))) : el("p", { class: "muted" }, "No edits yet: the register is as The Bridge seeded it on 21 October 2026."));
     }]]);
   },
   async incentives(box) {
@@ -2772,7 +2728,7 @@ const PANELS = {
     put(pfRoute, areas.map(a => el("optgroup", { label: a }, pfTable.routes.filter(r => r.area === a).map(r => el("option", { value: r.id }, `${r.country === "United States" || r.country === "Canada" ? "" : r.country + " · "}${r.regions} · ${r.route}`)))));
     const pfWB = num("Worldwide budget"), pfLocal = num("Local qualifying spend"), pfOut = el("div", { style: "margin-top:14px" });
     box.append(el("h2", {}, "Producer and EP fees"),
-      el("p", { class: "muted small", style: "max-width:760px" }, `How much of each producer's or executive producer's fee can count as qualifying expenditure, route by route, from Saracen Bridge's producer-fee table (sources checked ${pfTable.checked || "21 October 2026"}). The eligible fee comes first; any excess stays out of the incentive. Amounts are in the route's own currency.`),
+      el("p", { class: "muted small", style: "max-width:760px" }, `How much of each producer's or executive producer's fee can count as qualifying expenditure, route by route, from The Bridge's producer-fee table (sources checked ${pfTable.checked || "21 October 2026"}). The eligible fee comes first; any excess stays out of the incentive. Amounts are in the route's own currency.`),
       el("div", { class: "card flush" }, table(["Role", "#Fee", "Resident there", "Paid as", "Related party", ""], feeBody)),
       el("div", { class: "row", style: "margin-top:10px" }, el("button", { type: "button", class: "btn", onclick: () => addFee() }, "Add a fee")),
       el("div", { class: "row", style: "margin-top:14px" }, el("label", { class: "f" }, "B+C (production plus post costs)", pfBC), el("label", { class: "f" }, "Other ATL sharing the pool", pfATL),
@@ -2871,7 +2827,7 @@ const PANELS = {
       } catch (e) { put(tsBox, errBox(e)); }
       tsFile.value = "";
     });
-    const load = async () => { const ex = await api.get("/api/tools/finance/example"); gross.value = ex.gross_budget; cur.value = ex.currency; title.value = ex.title; put(body); ex.sources.forEach(addRow); toast("info", "SHADE example loaded", "The Saracen Bridge sample plan. Change any figure and Calculate."); };
+    const load = async () => { const ex = await api.get("/api/tools/finance/example"); gross.value = ex.gross_budget; cur.value = ex.currency; title.value = ex.title; put(body); ex.sources.forEach(addRow); toast("info", "SHADE example loaded", "The Bridge sample plan. Change any figure and Calculate."); };
     addRow();
     box.append(el("div", { class: "row" }, el("label", { class: "f", style: "flex:1" }, "Project", title), el("label", { class: "f" }, "Gross budget", gross), el("label", { class: "f" }, "Currency", cur),
       el("button", { type: "button", class: "btn", onclick: load }, "Load SHADE example"),
@@ -2930,9 +2886,9 @@ const PANELS = {
 function external(box, t, id) {
   if (t.coming_soon) return box.append(el("div", { class: "drop", style: "border-style:solid" }, el("div", { class: "art" }, toolIcon(t)),
     el("div", { class: "big" }, "Coming soon"),
-    el("p", {}, t.coming_soon_text || `${t.name} is being built into Saracen Bridge Studio.`)));
+    el("p", {}, t.coming_soon_text || `${t.name} is being built into The Bridge.`)));
   box.append(el("div", { class: "drop", style: "border-style:solid" }, el("div", { class: "art" }, toolIcon(t)), el("div", { class: "big" }, t.tagline),
-    el("p", {}, `${t.name} runs as its own program. Saracen Bridge Studio opens it for you.`),
+    el("p", {}, `${t.name} runs as its own program. The Bridge opens it for you.`),
     el("div", { class: "row" }, el("button", { type: "button", class: "btn primary", onclick: async () => {
       try { const r = await api.post(`/api/external/${id}/launch`, {}); toast("ok", `Opening ${t.name}`, r.launched); }
       catch (e) { const go = await modal({ icon: "external", title: `${t.name} isn't linked yet`, body: [`Tell the Studio where ${t.name} lives on this computer: its web address or program path.`], actions: [["Not now", false], ["Open Settings", true, true]] }); if (go) location.hash = "#/settings"; }
@@ -3042,7 +2998,7 @@ function lookbookRun(r) {
   const lb = r.outputs.lookbook, n = (r.outputs.deck || { pages: [] }).pages.length;
   if (!lb) return el("div", {},
     el("div", { class: "notice", style: "margin-top:24px" }, el("div", { class: "ic" }, icon("sparkle")),
-      el("div", { class: "grow" }, el("div", {}, "Not analysed yet"), el("div", { class: "sub" }, AI.vision ? "Gemma looks at every page, then writes the Saracen Bridge 16-section analysis." : (AI.vision_reason || "Needs an AI engine that reads images."))),
+      el("div", { class: "grow" }, el("div", {}, "Not analysed yet"), el("div", { class: "sub" }, AI.vision ? "Gemma looks at every page, then writes The Bridge 16-section analysis." : (AI.vision_reason || "Needs an AI engine that reads images."))),
       modeSwitch(), el("button", { type: "button", class: "btn primary", onclick: async ev => {
         const b = ev.currentTarget; b.disabled = true;
         try { const q = await api.post("/api/tools/lookbook/analyse", { run_ids: [r.id], mode: MODE }); toast("ai", "Look book queued", el("span", {}, `On ${runsOn()}. `, el("a", { href: "#/tool/lookbook" }, "Watch the queue"))); pollJobs(); }
@@ -3088,7 +3044,7 @@ function lookbookView(lb) {
     H("Priority Improvements"), B("Must fix"), UL(rb.must_fix), B("Should improve"), UL(rb.should_improve), rb.optional_enhancement.length ? [B("Optional enhancement"), UL(rb.optional_enhancement)] : null,
     H("Scored Assessment"), el("div", { class: "bars" }, Object.entries(lb.scores).map(([k, v]) => el("div", { class: "bar" }, el("span", { class: "k" }, k), el("span", { class: "t" }, el("i", { style: `width:${v}%` })), el("span", { class: "v" }, v)))),
     H("Final Verdict"), el("div", { class: "kpi edge", style: "margin-top:10px" }, el("div", { class: "l" }, "Final verdict (proposed)"), el("div", { class: "v", style: "font-size:26px" }, lb.verdict_text)), P(s.scores.verdict_reason),
-    el("div", { class: "colophon" }, `Written ${lb.date} by ${lb.made_with.model} (${lb.made_with.engine}), ${lb.made_with.mode || "quick"} reasoning, ${plural(lb.made_with.pages_read, "page")} looked at in ${Math.round(lb.made_with.seconds)} s. The verdict and scores are proposals: the Saracen Bridge rule for mapping scores to verdicts is open (G-01).`));
+    el("div", { class: "colophon" }, `Written ${lb.date} by ${lb.made_with.model} (${lb.made_with.engine}), ${lb.made_with.mode || "quick"} reasoning, ${plural(lb.made_with.pages_read, "page")} looked at in ${Math.round(lb.made_with.seconds)} s. The verdict and scores are proposals: The Bridge rule for mapping scores to verdicts is open (G-01).`));
 }
 function coverageView(cov) {
   const s = cov.sections, st = s.story, cr = s.creative, mk = s.market, dv = s.develop, vd = s.verdict;
@@ -3126,7 +3082,7 @@ function coverageView(cov) {
       el("td", { class: "num" }, Math.round(w * 100) + "%"), el("td", { class: "num" }, (cov.scores[k] * w).toFixed(2)), el("td", { class: "small" }, (vd.score_reasons || {})[k] || ""))))),
     H("Final recommendation"), el("div", { class: "kpi edge", style: "max-width:360px;margin:6px 0 14px" }, el("div", { class: "l" }, "Verdict"), el("div", { class: "v" }, vd.verdict)), P(vd.reason_for_verdict),
     KV([["Development priority", vd.development_priority], ["Best next step", vd.best_next_step]]),
-    el("div", { class: "colophon" }, `Written ${cov.date} by ${cov.made_with.model} (${cov.made_with.engine}, ${cov.made_with.mode || "quick"} reasoning), ${plural(cov.made_with.parts_read, "part")} read, ${Math.round(cov.made_with.seconds)} s. The verdict and readiness score are the model's proposals: the Saracen Bridge rules for both are open questions (G-01, G-02).`));
+    el("div", { class: "colophon" }, `Written ${cov.date} by ${cov.made_with.model} (${cov.made_with.engine}, ${cov.made_with.mode || "quick"} reasoning), ${plural(cov.made_with.parts_read, "part")} read, ${Math.round(cov.made_with.seconds)} s. The verdict and readiness score are the model's proposals: The Bridge rules for both are open questions (G-01, G-02).`));
 }
 
 /* ---------------- runs ---------------- */
@@ -3158,7 +3114,7 @@ async function runView(toolId, id) {
         el("div", { class: "sub" }, "The coverage below was written from the earlier reading. Write it again to base it on the full script.")),
       modeSwitch(), writeBtn("Write again")) : null, coverageView(r.outputs.coverage));
   else put(covBox, el("div", { class: "notice", style: "margin-top:24px" }, el("div", { class: "ic" }, icon("sparkle")),
-    el("div", { class: "grow" }, el("div", {}, "No coverage yet"), el("div", { class: "sub" }, "Gemma reads the whole script and writes the Saracen Bridge 11-section report.")),
+    el("div", { class: "grow" }, el("div", {}, "No coverage yet"), el("div", { class: "sub" }, "Gemma reads the whole script and writes The Bridge 11-section report.")),
     modeSwitch(), el("button", { type: "button", class: "btn primary", onclick: async ev => {
       const btn = ev.currentTarget; btn.disabled = true;
       try { const q = await api.post("/api/tools/coverage/write", { tool: toolId, run_ids: [id], mode: MODE }); toast("ai", "Coverage queued", el("span", {}, `On ${runsOn()}. `, el("a", { href: "#/tool/coverage" }, "Watch the queue"))); pollJobs(); }
@@ -3167,7 +3123,7 @@ async function runView(toolId, id) {
   const bud = r.outputs.budget, budBox = r.tool === "schedule" ? el("div", { class: "notice", style: "margin-top:24px" }, el("div", { class: "ic" }, icon("schedule")),
     el("div", { class: "grow" }, bud ? [el("div", {}, `Budget: ${money(bud.currency, bud.budget.base.known_total)} priced in the base case, ${plural(bud.schedule.base.shoot_days, "shooting day")}`),
       el("div", { class: "sub" }, bud.budget.base.unknown_lines ? `PRELIMINARY: ${plural(bud.budget.base.unknown_lines, "line")} still to price. ${bud.jurisdiction}, built ${savedAt(bud.built)}.` : `Every line priced. ${bud.jurisdiction}, built ${savedAt(bud.built)}.`)]
-      : [el("div", {}, "No schedule or budget yet"), el("div", { class: "sub" }, "Shooting days, a stripboard, day-out-of-days and a budget from the Saracen Bridge rate cards.")]),
+      : [el("div", {}, "No schedule or budget yet"), el("div", { class: "sub" }, "Shooting days, a stripboard, day-out-of-days and a budget from The Bridge rate cards.")]),
     bud ? el("a", { class: "btn sm", href: `/api/runs/schedule/${id}/budget.xlsx` }, icon("download"), ".xlsx") : null,
     el("button", { type: "button", class: "btn sm primary", onclick: () => { BUDGET_RUN = id; BUDGET_OPEN = true; location.hash = "#/tool/schedule"; } }, icon("schedule"), bud ? "Open" : "Build")) : null;
   put(app(), ...head, r.tool === "brand" ? brandTargets(r) : null, r.tool === "brand" ? await brandSpot(r) : null, budBox, covBox, el("div", { class: "section-title" }, "Breakdown", el("small", {}, `${b.format || ""}`)),
@@ -3464,7 +3420,7 @@ async function webSettings() {
   /* 1.3.4 (Tim, 22 Nov: "i need it to show the user and pass"): the login in plain view, with Copy; it stays until closed */
   const shown = (title, pw, who) => {
     const addr = WEB.public_url || location.origin;
-    const text = `Saracen Bridge Studio\n${addr}\nEmail: ${who}\nPassword: ${pw}`;
+    const text = `The Bridge\n${addr}\nEmail: ${who}\nPassword: ${pw}`;
     const box = el("div", { class: "notice login-card", style: "margin-top:12px" }, el("div", { class: "ic" }, icon("check")),
       el("div", { class: "grow" }, el("div", {}, el("b", {}, title)),
         el("div", { class: "login-lines" }, el("span", {}, "Address"), el("code", {}, addr), el("span", {}, "Email"), el("code", {}, who), el("span", {}, "Password"), el("code", { class: "pw-once" }, pw)),
@@ -3618,7 +3574,7 @@ function jonCard() {
     toast("ok", reveal.value === "finished" ? "Answers appear when finished" : "Answers appear as they're written", reveal.value === "finished" ? "Jonny shows a steady note while he writes." : "Line by line, steady, nothing blinks."); });
   return el("div", { class: "card side-card jon-card", style: "margin-top:20px" },
     el("div", { class: "row", style: "align-items:center;gap:14px;flex-wrap:nowrap" }, el("span", { class: "jon jon-avatar", html: jonSvg(true) }),
-      el("div", { style: "flex:1" }, el("h2", { style: "margin:0" }, "Jonny"), el("div", { class: "muted small" }, "Your guide to the Studio and Saracen Bridge's methods."))),
+      el("div", { style: "flex:1" }, el("h2", { style: "margin:0" }, "Jonny"), el("div", { class: "muted small" }, "Your guide to the Studio and The Bridge's methods."))),
     el("div", { class: "row", style: "justify-content:space-between;align-items:center;margin-top:16px;flex-wrap:nowrap" },
       el("span", { class: "small" }, "Offer tips when I look stuck"), sw),
     el("div", { class: "row", style: "justify-content:space-between;align-items:center;margin-top:12px;flex-wrap:nowrap" },
@@ -3865,9 +3821,7 @@ function displayCard() {
   const boot = document.getElementById("boot");
   let intro = false;
   try { intro = !sessionStorage.getItem("sb-intro"); sessionStorage.setItem("sb-intro", "1"); } catch (e) { intro = true; }
-  if (boot && intro && !CALM) boot.prepend(logo3d({ sub: "Studio", sweep: 3.2, delay: .5, max: 6 })); else if (boot) boot.classList.add("done");
-  const mark = document.querySelector(".mark");
-  if (mark && window.SB_MARKS) put(mark, logo3d({ sub: "Studio", max: 14, delay: 2 }));
+  if (boot && intro && !CALM) boot.prepend(wordmark()); else if (boot) boot.classList.add("done");
   const reveal = () => { if (!boot || boot.classList.contains("done")) return; setTimeout(() => { boot.classList.add("done"); setTimeout(() => boot.remove(), 600); }, Math.max(0, 1500 - (performance.now() - t0))); };
   try {
     WEB = await api.get("/api/web/me").catch(() => WEB);

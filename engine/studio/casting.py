@@ -9,7 +9,7 @@ Analytics.
 2. The local model reads each principal role where the script brings it in and says its gender, playing age and a
    one-line description. An age the script prints ("MARA (30s)") is taken from the text without the model. Every
    reading is shown for checking and can be corrected.
-3. The shortlist comes only from the Saracen Bridge Actor Value Database: actors whose gender and playing-age band
+3. The shortlist comes only from The Bridge Actor Value Database: actors whose gender and playing-age band
    fit the role. Leads are ranked by composite cast value, other parts by supporting value; an actor whose genres
    include the film's comes first. Budget fit uses the database's own fields (minimum sensible budget, optimal budget
    floor). No name is invented and nobody is attached: a suggestion goes to the package as Wish list.
@@ -230,7 +230,7 @@ def intros(filename: str, data: bytes, names: list[str]) -> dict[str, dict]:
 
 
 # ------------------------------------------------------------------------------------------------ the model's reading
-SYSTEM = ("You are an experienced casting director breaking down a screenplay for Saracen Bridge. For each role you are "
+SYSTEM = ("You are an experienced casting director breaking down a screenplay for The Bridge. For each role you are "
           "shown where the script first brings the character in. Say the character's gender and playing age, and describe "
           "the part in one plain sentence a casting director would put on a breakdown (who they are, what the part needs). "
           "Base everything on the text. Where the script doesn't say, infer from the scene and mark stated as false; if you "
@@ -561,7 +561,7 @@ def suggest(breakdown: dict, reading: dict | None, *, genre=None, budget_usd=Non
 
 
 # ------------------------------------------------------------------------------------------------ directors (1.4.0)
-# Tim, 21 Dec: "we need a director catagory just like cast". The director shortlist comes only from the Saracen Bridge
+# Tim, 21 Dec: "we need a director catagory just like cast". The director shortlist comes only from The Bridge
 # Director database (500 directors: profile, scorecard, fee model), matched on the film's genre and budget and ranked by
 # the methodology's core score.
 DIRECTOR_TIERS = ("A1", "A2", "B1", "B2", "C1", "D")
@@ -641,7 +641,7 @@ def directors(*, genre: str | None = None, budget_usd: float | None = None, n: i
         picks.append(((not e["genre_match"]) if want else False, e["tier_fit"] == "stretch", -(e["score"] or 0), e["director"], e))
     picks.sort(key=lambda t: t[:4])
     return {"shortlist": [t[4] for t in picks[:n]], "considered": len(rows), "fit": len(picks), "over_budget": over,
-            "genre_words": sorted(want), "database": "Saracen Bridge Director Database"}
+            "genre_words": sorted(want), "database": "The Bridge Director Database"}
 
 
 def search_directors(q: str, *, genre: str | None = None, budget_usd: float | None = None, limit: int = 12) -> list[dict]:

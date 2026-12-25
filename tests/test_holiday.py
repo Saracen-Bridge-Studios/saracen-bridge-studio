@@ -12,7 +12,7 @@ THEME, LOGIN, STUDIO = ((UI / f).read_text(encoding="utf-8") for f in ("theme.js
 
 
 def test_every_greeting_uses_it():
-    assert "hello = window.SB_HOLIDAY ?" in LOGIN and "from all of us at Saracen Bridge" in LOGIN
+    assert "hello = window.SB_HOLIDAY ?" in LOGIN and "from all of us at The Bridge" in LOGIN
     assert "const hello = (window.SB_HOLIDAY ?" in STUDIO
 
 

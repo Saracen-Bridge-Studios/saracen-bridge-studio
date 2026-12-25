@@ -23,12 +23,12 @@ from starlette.concurrency import run_in_threadpool
 from . import web
 from . import agents, agreement, assist, bfi, bfiread, brandspot, budget, bugs, casting, coverage, estimates, schedreason, sales, fetch, finance, greenlight, incentive, jobs, keys, knowledge, llm, lookbook, lookups, ocr, producerfee, refdata, script, store, termsheet
 
-VERSION = "2.4.5"
+VERSION = "2.4.6"
 UI_DIR = refdata.app_root() / "ui"
 CATALOG = json.loads((refdata.app_root() / "tools" / "catalog.json").read_text(encoding="utf-8"))
 GENRES = json.loads((refdata.app_root() / "tools" / "genres.json").read_text(encoding="utf-8"))   # Tim's list (1.1.2)
 
-app = FastAPI(title="Saracen Bridge Studio", version=VERSION, docs_url=None, redoc_url=None)
+app = FastAPI(title="The Bridge", version=VERSION, docs_url=None, redoc_url=None)
 
 
 @app.exception_handler(FileNotFoundError)
@@ -741,7 +741,7 @@ def cloud_test():
     engine = llm.Engine("anthropic" if p == "anthropic" else "cloud", llm.CLOUD[p]["url"], c["model"], key, p)
     t0 = _t.time()
     try:
-        reply = llm.chat(engine, "Reply in five words or fewer.", "Say that the Saracen Bridge Studio cloud link is ready.",
+        reply = llm.chat(engine, "Reply in five words or fewer.", "Say that The Bridge cloud link is ready.",
                          settings=s, max_tokens=40, temperature=0)
     except llm.EngineError as e:
         raise HTTPException(UPSTREAM, f"{llm.CLOUD[p]['name']} did not answer: {e}") from e
@@ -814,7 +814,7 @@ def assist_chat(body: dict = Body(...)):
 
 @app.get("/api/assist/source")
 def assist_source(request: Request, doc: int, seq: int):
-    """Read the section Jonny used (1.6.0). On the web, admins only: the documents are Saracen Bridge's own methods."""
+    """Read the section Jonny used (1.6.0). On the web, admins only: the documents are The Bridge's own methods."""
     if web.ENABLED:
         _web_admin(request)
     r = knowledge.section(doc, seq)
@@ -833,7 +833,7 @@ def ai_test(body: dict = Body(default={})):
         raise HTTPException(409, why)
     t0 = _t.time()
     try:
-        reply = llm.chat(engine, "Reply in five words or fewer.", "Say that the Saracen Bridge Studio engine is ready.",
+        reply = llm.chat(engine, "Reply in five words or fewer.", "Say that The Bridge engine is ready.",
                          settings=settings, max_tokens=24, temperature=0, think=False)
     except llm.EngineError as e:
         raise HTTPException(UPSTREAM, f"The engine did not answer: {e}") from e
@@ -1017,7 +1017,7 @@ def budget_build(body: dict = Body(...)):
         raise HTTPException(400, "This item has no script breakdown to schedule.")
     known = {j["jurisdiction"] for j in budget.jurisdictions()}
     if body.get("jurisdiction") not in known:
-        raise HTTPException(400, f"Pick a jurisdiction from the list ({len(known)} have the Saracen Bridge rate cards).")
+        raise HTTPException(400, f"Pick a jurisdiction from the list ({len(known)} have The Bridge rate cards).")
     use = body.get("use_order") or ("reasoned" if body.get("use_reasoned") else "first")
     outs = rec.get("outputs") or {}
     reasoned = outs.get("schedule_reasoned") if use == "reasoned" else outs.get("schedule_optimised") if use == "optimised" else None
@@ -1289,7 +1289,7 @@ def _casting_prefill(rec: dict) -> dict:
 
 @app.get("/api/casting/{tool}/{run_id}")
 def casting_get(tool: str, run_id: str):
-    """The script's roles, each with its reading and a shortlist from the Saracen Bridge actor database."""
+    """The script's roles, each with its reading and a shortlist from The Bridge actor database."""
     rec, folder = _casting_run(tool, run_id)
     return _casting_view(rec, folder, tool, run_id)
 
@@ -1514,7 +1514,7 @@ def coverage_score(scores: dict = Body(...)):
         return {"composite": None, "missing": missing}
     rows = [{"category": k, "score": float(scores[k]), "weight": w, "weighted": float(scores[k]) * w} for k, w in COVERAGE_WEIGHTS.items()]
     return {"rows": rows, "composite": round(sum(r["weighted"] for r in rows), 2), "missing": [],
-            "note": "Commercial Readiness (1–100) and the Recommend/Consider/Pass cut-offs are not defined in the Saracen Bridge spec (register G-02)."}
+            "note": "Commercial Readiness (1–100) and the Recommend/Consider/Pass cut-offs are not defined in The Bridge spec (register G-02)."}
 
 
 # ---------- incentives ----------
@@ -1525,7 +1525,7 @@ def incentive_programmes(country: str = "", all: bool = False):
 
 @app.get("/api/tools/incentives/producer-fees")
 def producer_fee_routes():
-    """Saracen Bridge's producer-fee allowance table (1.2.0): the routes and the method notes."""
+    """The Bridge's producer-fee allowance table (1.2.0): the routes and the method notes."""
     t = producerfee.table()
     return {"routes": producerfee.summary(), "notes": t["notes"], "checked": t["checked"], "source": t["source"]}
 
@@ -1544,7 +1544,7 @@ def _route_fees(r: dict, pf: dict | None) -> dict | None:
         return None
     route = producerfee.for_programme(r["programme_id"])
     if not route:
-        return {"route": None, "status": "uncovered", "status_label": "Not in Saracen Bridge's producer-fee table"}
+        return {"route": None, "status": "uncovered", "status_label": "Not in The Bridge's producer-fee table"}
     rule = refdata.programme_rule(r["programme_id"])
     ctx = dict(pf, local_spend=r.get("qualifying_spend"),
                worldwide_budget=r.get("project_cost") if r.get("project_cost") is not None else pf.get("worldwide_budget"),
@@ -1571,7 +1571,7 @@ def incentive_calc(body: dict = Body(...)):
                 spend = max(spend - fees["excluded"], 0.0)
                 if fees["excluded"]:
                     note = (f"Producer and EP fees above the allowance ({fees['excluded']:,.0f}) are kept out of the "
-                            f"qualifying spend (Saracen Bridge producer-fee table).")
+                            f"qualifying spend (The Bridge producer-fee table).")
         res = incentive.calculate(r["programme_id"], spend, project_cost=r.get("project_cost"),
                                   eligibility=r.get("eligibility", "Unknown"), selected=selected)
         if note:
@@ -1828,7 +1828,7 @@ def sales_value(body: dict = Body(...)):
     try:
         res = sales.evaluate(project)
     except FileNotFoundError as e:
-        raise HTTPException(500, "The Saracen Bridge Sales Valuation Engine workbook is missing from this installation. Reinstall the Studio.") from e
+        raise HTTPException(500, "The Bridge Sales Valuation Engine workbook is missing from this installation. Reinstall the Studio.") from e
     summary = {"ask": res["summary"]["ask"], "expected": res["summary"]["expected"], "take": res["summary"]["take"],
                "net_producer_receipts": res["summary"]["net_producer_receipts"],
                "valued": sum(1 for t in res["territories"] if t["status"] == "Complete")}

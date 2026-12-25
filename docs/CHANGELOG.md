@@ -4,6 +4,12 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 2.4.6 (25 Dec 2026), The Bridge
+Tim: "we are calling it The Bridge now not saraacen bridge so lets make that chane everywhere  take out the opurple saracen brisge logoi for now too".
+- Changed: the name is The Bridge on every page, the 3D gate and water tower, Jonny, the Room, the AI's instructions, Word reports and the sales workbook's titles. (S-188)
+- Removed: the purple and gold logo, from the pages, the opening screen, the browser tab, the Room's icon and new Word reports. The name stands in type until there is a new logo. (S-188)
+- Kept: Jon's own files, folder names, web and email addresses, links into the iPhone app, and anything already saved. The desktop installers and the iPhone app change with their next build. (S-188)
+
 ## 2.4.5 (25 Dec 2026), happy holidays
 Tim: "can we have a happy holidays message on the studio message today for the saracen bridge", then "put some christmas lights around as well make it feel like chritms  maybe a tree and some snow".
 - New: the sign over the studio gate, the line on the sign-in page and the greeting on Home say "Happy holidays" from 24 December to 1 January, then go back to normal by themselves. (S-186)

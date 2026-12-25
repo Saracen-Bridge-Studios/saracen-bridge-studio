@@ -50,7 +50,7 @@ const DB = {
 /* ---------------- the client ---------------- */
 const R = { dev: null, st: {}, snap: {}, keys: new Map(), items: new Map(), trustEver: { devices: {} }, trustNow: { devices: {} }, words: [], token: null, prod: null, tab: "today", chat: null };
 const kk = (s, e) => `${s}|${e}`;
-/* Inside the Saracen Bridge iPhone app (1.1.7): the page runs at the app's loopback address and keeps this phone's
+/* Inside The Bridge iPhone app (1.1.7): the page runs at the app's loopback address and keeps this phone's
    device key and its Room state in the iPhone's Keychain through the app's bridge, because web storage on iOS isn't
    guaranteed to last. IndexedDB stays the cache. */
 const NATIVE = window.SaracenApp && window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.saracen;
@@ -235,7 +235,7 @@ function joinScreen(token) {
   put($app(), el("div", { class: "intro" }, el("img", { src: "/app/icons/icon-192.png", alt: "", class: "logo" }), el("h1", {}, "Join the Room"),
     el("p", {}, "Your production's private, encrypted hub: your day, the board, chat and meetings."),
     isIOS() && !NATIVE ? el("a", { class: "btn big", href: "saracenbridge://join?invite=" + encodeURIComponent(location.href), style: "display:block;text-align:center;margin-bottom:12px" },
-      "Open in the Saracen Bridge app") : null,
+      "Open in The Bridge app") : null,
     isIOS() && !standalone() && !NATIVE ? el("div", { class: "note" }, el("b", {}, "Or, without the app, add it to your home screen first. "), "Notifications only work from the home screen: tap Share, then Add to Home Screen, then open the Room from there and tap the link again.") : null,
     el("label", { class: "f" }, "Your name", name),
     el("label", { class: "check" }, agree, el("span", {}, "I agree to the Room's terms: no objectionable content and no abuse, and anything reported is reviewed. ",
@@ -494,7 +494,7 @@ async function meetTab(body, p) {
 function ics(m) {
   const start = new Date(m.starts), end = new Date(start.getTime() + (m.minutes || 60) * 60000);
   const f = d => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-  const text = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Saracen Bridge//Room 1.0.8//EN", "BEGIN:VEVENT", `UID:${m.id}@room`, `DTSTAMP:${f(new Date())}`, `DTSTART:${f(start)}`, `DTEND:${f(end)}`,
+  const text = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//The Bridge//Room 1.0.8//EN", "BEGIN:VEVENT", `UID:${m.id}@room`, `DTSTAMP:${f(new Date())}`, `DTSTART:${f(start)}`, `DTEND:${f(end)}`,
     `SUMMARY:${String(m.title).replace(/[,;\\]/g, " ")}`, "DESCRIPTION:Join from the Room.", "END:VEVENT", "END:VCALENDAR", ""].join("\r\n");
   const a = el("a", { href: URL.createObjectURL(new Blob([text], { type: "text/calendar" })), download: "meeting.ics" }); document.body.append(a); a.click(); a.remove();
 }
@@ -567,7 +567,7 @@ function termsBody() {
     el("p", {}, el("b", {}, "Report and block. "), "Every message, note and file has ⋯ › Report. A report goes to the production's executives and producers, who review it and act within 24 hours: they remove what was posted, remove the person, or dismiss the report. Block someone to stop them messaging you and to hide what they post."),
     el("p", {}, el("b", {}, "Privacy. "), "Everything is encrypted on your device before it leaves. The production's executives can read every space, file and private message, and each read is recorded in the audit log."),
     el("p", {}, el("b", {}, "Your account. "), "You can delete your account in this Room at any time: tap your initials at the top, then Delete my account."),
-    SUPPORT ? el("p", {}, el("b", {}, "Contact. "), "To report a problem to Saracen Bridge: ", el("a", { href: "mailto:" + SUPPORT }, SUPPORT)) : null);
+    SUPPORT ? el("p", {}, el("b", {}, "Contact. "), "To report a problem to The Bridge: ", el("a", { href: "mailto:" + SUPPORT }, SUPPORT)) : null);
 }
 function termsGate() {
   put($app(), el("div", { class: "intro" }, el("h1", {}, "The Room's terms"), termsBody(),
@@ -633,7 +633,7 @@ function youSheet(p, ppl) {
       : el("p", { class: "muted small" }, "Nobody. Block someone from ⋯ on anything they post."),
     (R.st.hidden || []).length ? el("button", { type: "button", class: "row-btn", onclick: async () => { R.st.hidden = []; await saveState(); s.remove(); home(); } }, "Show everything I've hidden") : null,
     el("button", { type: "button", class: "row-btn", onclick: () => sheet("The Room's terms", termsBody()) }, "The Room's terms"),
-    SUPPORT ? el("a", { class: "row-btn", href: "mailto:" + SUPPORT + "?subject=" + encodeURIComponent("Saracen Bridge: reporting a problem") }, "Contact Saracen Bridge", el("small", {}, SUPPORT)) : null,
+    SUPPORT ? el("a", { class: "row-btn", href: "mailto:" + SUPPORT + "?subject=" + encodeURIComponent("The Bridge: reporting a problem") }, "Contact The Bridge", el("small", {}, SUPPORT)) : null,
     el("button", { type: "button", class: "row-btn danger", onclick: () => deleteAccountSheet() }, "Delete my account…"));
 }
 function deleteAccountSheet() {

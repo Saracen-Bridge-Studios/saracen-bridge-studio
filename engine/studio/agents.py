@@ -402,7 +402,7 @@ def suggest(project_id: str, engine, settings: dict, assessor: str = "Jonny (AI)
     todo = [(a, g) for a in reg for g in gids if current_fit(a["agentId"], project_id, g)["fit"] == "UNVERIFIED"]
     if not todo:
         return []
-    system = ("You assess how well international film sales companies fit a film's genre, for Saracen Bridge. Use only "
+    system = ("You assess how well international film sales companies fit a film's genre, for The Bridge. Use only "
               "the company's speciality description given. Levels: CORE = principal speciality; SECONDARY = established "
               "experience outside the main speciality; LIMITED = adjacent experience with few direct comparables; OUTSIDE = "
               "the description shows its focus is substantially elsewhere (say why); UNVERIFIED = the description doesn't "

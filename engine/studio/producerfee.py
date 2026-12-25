@@ -1,8 +1,8 @@
 """Producer-fee allowance (1.2.0): how much of a producer or executive-producer fee can count as qualifying expenditure
-for a film incentive, route by route, from Saracen Bridge's table (tools/producer_fees.json, sources checked
+for a film incentive, route by route, from The Bridge's table (tools/producer_fees.json, sources checked
 21 October 2026; scripts/build_producer_fees.py has the source and the Rule 1 check).
 
-Saracen Bridge's method: work out the eligible producer fee first, then express it as a share of the worldwide budget;
+The Bridge's method: work out the eligible producer fee first, then express it as a share of the worldwide budget;
 where the cap is shared with other ATL costs or overheads, subtract those first; a contractual fee can exceed the
 eligible amount, and the excess stays out of the incentive calculation. As everywhere in the Studio, an unknown input
 stays unknown: a route that needs a figure nobody has entered, or a residency nobody has confirmed, gives no eligible

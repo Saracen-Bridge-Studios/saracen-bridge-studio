@@ -1,4 +1,4 @@
-/* Saracen Bridge Studio: "The Screening Room" (0.4, 13 Oct 2026).
+/* The Bridge: "The Screening Room" (0.4, 13 Oct 2026).
    A private screening room at night: aubergine-black walls, gold light only on what matters, the crest's purple as the
    room's tint. Purple = atmosphere and the AI, gold = action and value, ivory = reading. Dark by design (the brand).
    Rule 1 sources and decisions: docs/DESIGN.md. Motion rules: ease-out, under 300 ms, nothing on keyboard-triggered UI. */
@@ -79,8 +79,6 @@ svg.i { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none;
   display: flex; flex-direction: column; gap: 4px; padding: 16px 12px 12px 14px;
 }
 .mark { display: block; text-decoration: none; padding: 4px 0 12px; }
-.mark img { display: block; width: 100%; max-width: 196px; margin: 0 auto; height: auto; border-radius: 11px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold-400) 26%, transparent), 0 18px 40px -18px rgba(52, 24, 92, .9); }
-.mark small { display: block; margin-top: 10px; text-align: center; font: 500 9.5px/1 var(--mono); letter-spacing: .55em; color: var(--fg-3); padding-left: .55em; }
 nav { display: flex; flex-direction: column; gap: 1px; flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 0 -6px 0 -4px; padding: 0 6px 8px 4px; scrollbar-width: thin; scrollbar-color: transparent transparent; }
 nav:hover { scrollbar-color: var(--ink-5) transparent; }
 nav .grp { font: 500 12px/1 var(--sans); letter-spacing: 0; color: var(--fg-4); margin: 14px 10px 6px; }
@@ -468,7 +466,6 @@ ul.plain.ok li svg.i { color: var(--ok); } ul.plain.ai li svg.i { color: var(--p
   .main { margin: 0; height: auto; overflow: visible; border-radius: 0; border: 0; border-top: 1px solid var(--line); box-shadow: none; background: transparent; }
   .side { position: relative; height: auto; width: 100%; flex: none; padding: 12px 14px 10px; overflow: visible; }
   .mark { width: 150px; max-width: 100%; margin: 0 auto; padding-bottom: 8px; align-self: center; }
-  .mark small { margin-top: 8px; }
   nav { flex-direction: row; gap: 6px; overflow-x: auto; overflow-y: hidden; flex: none; margin: 0 -14px; padding: 2px 14px 4px; scrollbar-width: none; }
   nav::-webkit-scrollbar { display: none; }
   nav .grp { display: none; }
@@ -517,38 +514,14 @@ table:has(td input, td select) { min-width: 560px; }
 table:has(td input, td select) td, table:has(td input, td select) th { padding-left: 9px; padding-right: 9px; }
 table:has(td input, td select) td:first-child, table:has(td input, td select) th:first-child { padding-left: 14px; }
 
-/* ---------------- the crest in 3D ---------------- */
-@property --ax { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
-@property --ay { syntax: "<angle>"; inherits: true; initial-value: 0deg; }
-.sb3d { --rx: 0deg; --ry: 0deg; --gx: 50%; --gy: 0%; --z: 1; position: relative; perspective: 900px; user-select: none; container-type: inline-size; }
-.sb3d-stage { position: relative; aspect-ratio: 2400 / 1120; transform-style: preserve-3d;
-  transform: rotateX(calc(var(--rx) + var(--ax))) rotateY(calc(var(--ry) + var(--ay)));
-  transition: transform .6s var(--ease-out); animation: sb-float 11s ease-in-out infinite; }
-.sb3d.live .sb3d-stage { transition: transform .12s linear; animation-play-state: paused; }
-@keyframes sb-float { 0%, 100% { --ax: .6deg; --ay: -1deg; } 50% { --ax: -.6deg; --ay: 1deg; } }   /* straight on; only a breath of movement */
-.sb3d-plate { position: absolute; inset: 0; border-radius: 6.5% / 14%; overflow: hidden;
-  background: radial-gradient(120% 95% at 28% 0%, #50258c 0%, #331661 42%, #1c0b36 100%);
-  box-shadow: inset 0 1px 0 rgba(236, 210, 255, .22), inset 0 -14px 34px rgba(4, 1, 10, .55), 0 0 0 1px color-mix(in srgb, var(--gold-400) 38%, transparent),
-              0 calc(18px * var(--z)) calc(44px * var(--z)) calc(-18px * var(--z)) rgba(70, 28, 150, .85), 0 calc(8px * var(--z)) calc(18px * var(--z)) rgba(0, 0, 0, .55); }
-.sb3d-plate::before { content: ""; position: absolute; inset: 3.2% 1.6%; border-radius: 5.5% / 12%; border: 1px solid color-mix(in srgb, var(--gold-400) 16%, transparent); }
-.sb3d-plate::after { content: ""; position: absolute; inset: 0; opacity: .5; mix-blend-mode: soft-light;
-  background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, .12) 46%, transparent 60%); }
-.sb3d-layer { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.sb3d .l-crest { transform: translateZ(calc(22px * var(--z))); }
-.sb3d .l-word { transform: translateZ(calc(13px * var(--z))); }
-.sb3d-glare { position: absolute; inset: 0; border-radius: 6.5% / 14%; pointer-events: none; opacity: 0; transition: opacity .3s ease;
-  transform: translateZ(calc(26px * var(--z))); mix-blend-mode: overlay;
-  background: radial-gradient(60% 80% at var(--gx) var(--gy), rgba(255, 244, 220, .55), transparent 60%); }
-.sb3d.live .sb3d-glare { opacity: 1; }
-.sb3d-sub { margin-top: 4.5cqw; text-align: center; font: 500 clamp(9px, 3.4cqw, 26px)/1 var(--mono); letter-spacing: .6em; padding-left: .6em; color: var(--gold-300); opacity: .8; }
-.mark { perspective: none; }
-.mark .sb3d { --z: .45; max-width: 200px; margin: 0 auto; }
+/* 2.4.6: the name in type, in the theme's own light colour, until there is a new logo */
+.wordmark { display: block; margin: 0; font: 400 28px/1.1 var(--serif); letter-spacing: -.02em; color: var(--fg); white-space: nowrap; }
+.mark .wordmark { padding: 6px 0 4px; } .pass .crest.wordmark, .gate .crest.wordmark { width: auto; border-radius: 0; font-size: 24px; margin: 0 0 24px; } .boot .wordmark { font-size: clamp(48px, 9vw, 104px); animation: boot-in 1.1s var(--ease-out) both; }
 
 /* boot: the crest arrives, then the room */
 .boot { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; background: radial-gradient(60% 60% at 50% 45%, #1c0d33 0%, #07050b 70%);
   transition: opacity .5s var(--ease-out), visibility .5s; }
 .boot.done { opacity: 0; visibility: hidden; }
-.boot .sb3d { --z: 1.4; width: min(560px, calc(76vw / var(--uiz))); animation: boot-in 1.1s var(--ease-out) both; }
 @keyframes boot-in { from { opacity: 0; transform: translateY(14px) scale(.94); filter: blur(6px); } }
 .boot .bar { position: absolute; left: 50%; bottom: calc(12vh / var(--uiz)); width: 160px; height: 2px; margin-left: -80px; border-radius: 2px; overflow: hidden; background: color-mix(in srgb, var(--gold-400) 12%, transparent); }
 .boot .bar::after { content: ""; position: absolute; inset: 0; width: 40%; background: var(--gold-metal); animation: boot-bar 1.1s var(--ease-io) infinite; }
@@ -579,7 +552,7 @@ table:has(td input, td select) td:first-child, table:has(td input, td select) th
   box-shadow: 0 1px 0 rgba(255, 248, 220, .5) inset, 0 0 0 #9a6a14, 0 1px 0 #6c4b0f, 0 4px 10px -6px color-mix(in srgb, var(--gold) 50%, transparent), 0 0 0 1px rgba(110, 76, 15, .6); }
 .btn.primary:disabled { transform: none; }
 html.calm {
-  .sb3d-stage { animation: none; } .boot .sb3d { animation: none; } .tile .glyph, .tile .t, .tile .d { transform: none; }
+  .boot .wordmark { animation: none; } .tile .glyph, .tile .t, .tile .d { transform: none; }
 }
 
 /* ---------------- Ask Saracen ---------------- */
@@ -1018,9 +991,8 @@ html.calm { .dl-track.live i::after, .dl-bar.live i::after { animation: none; } 
 
 /* labels: the interface typeface, uppercase with open tracking and capital-height punctuation; monospace stays for codes and keys */
 nav .grp, th, .kpi .l, .eyebrow, .section-title small, .tabs .lbl, .run-meta, .ledger .l, .tile .code, .side-foot .ver,
-.palette .grp, .side-card h2 small, .cloud-card h2 small, .provs button small, .tag, .mark small {
+.palette .grp, .side-card h2 small, .cloud-card h2 small, .provs button small, .tag {
   font: var(--label); letter-spacing: 0; }
-.mark small { font-size: 9px; letter-spacing: .62em; color: var(--gold-300); opacity: .7; }
 th { color: var(--fg-3); }
 
 /* figures: lining and tabular in Geist, right-aligned, like a ledger; monospace only where the value is a code */
@@ -1071,10 +1043,7 @@ td { border-bottom-color: rgba(222, 200, 255, .05); }
 /* page head: a fine gold hairline closes the title block (an ornament, not a label) */
 main#app > h1:first-child + .lede::after { content: ""; display: block; width: 44px; height: 1px; margin-top: 22px;
   background: linear-gradient(90deg, var(--gold-400), color-mix(in srgb, var(--gold-400) 0%, transparent)); }
-/* the rail's crest plate a touch smaller, so all seventeen pages and their groups fit at 900 px */
 .mark { padding-bottom: 6px; }
-.mark img, .mark .sb3d { max-width: 178px; }
-.mark small { margin-top: 8px; }
 nav .grp { margin-top: 9px; }
 .list .when { font: 500 12px var(--sans); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 
@@ -1098,7 +1067,6 @@ body::before { background:
 .tile .glyph { background: linear-gradient(160deg, var(--glyph-1, #5a2fa0), #241040); box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold-400) 26%, transparent) inset, 0 1px 0 rgba(255, 240, 210, .14) inset, 0 8px 18px -12px rgba(90, 47, 160, .8); }
 .drop { background: radial-gradient(500px 200px at 50% 0%, color-mix(in srgb, var(--gold) 6%, transparent), transparent 70%), var(--ink-1); border-color: rgba(255, 248, 235, .16); }
 .drop .art { background: linear-gradient(160deg, var(--glyph-1, #5a2fa0), #241040); }
-.mark img { box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold-400) 30%, transparent), 0 18px 40px -16px rgba(90, 47, 160, .7); }
 ::selection { background: color-mix(in srgb, var(--gold) 35%, transparent); }
 
 /* ================================================================ crisp black (Tim, 5 Nov: "leave the crisp black, don't dull it
@@ -1193,10 +1161,7 @@ body::before { display: none; } body::after { display: none; }                  
 .topbar::before { display: none; }
 body.scrolling .topbar { border-bottom-color: var(--line); }
 .search-trigger { background: transparent; border-color: var(--line-2); }
-.mark { padding: 0 8px 6px; } .mark img, .mark .sb3d { max-width: 138px; margin: 0; }
-.mark .sb3d-plate { box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold-400) 30%, transparent); }
-.mark small, .sb3d-sub { font: 400 15px/1 var(--serif); letter-spacing: 0; padding-left: 0; opacity: 1; color: var(--fg-2); }
-.mark .sb3d-sub { margin-top: 9px; }
+.mark { padding: 0 8px 6px; }
 nav .grp { margin: 7px 10px 2px; font-size: 11.5px; color: var(--fg-4); }
 nav a { border-radius: 8px; }
 .tabs button[aria-pressed=true], .compute button[aria-pressed=true], nav a[aria-current="page"], .chip[aria-pressed=true], .ask-share[aria-pressed=true] { text-shadow: none; }
@@ -1517,3 +1482,4 @@ html.calm :is(.pass, .refused .pass-card) { animation: none; } html.calm .pass-c
 @media (max-width: 1100px) { .pass { margin-right: 28px; width: 344px; } }
 @media (max-width: 760px), (max-aspect-ratio: 19/20) { .pass { width: min(430px, 100vw - 28px); margin: 0 auto; padding: 43vh 0 76px; padding-top: 43svh; align-items: end; } .pass-card { padding: 26px 22px 20px; background: linear-gradient(180deg, color-mix(in srgb, var(--panel) 92%, #fff), var(--panel) 30%); } .pass-card::before, .lanyard { display: none; } .pass .crest { display: none; } .pass-jon { right: 14px; width: 78px; height: 84px; } .lot-line { display: none; } .lot-credit { left: 16px; bottom: 20px; max-width: 58vw; } .lot-tools { bottom: 16px; right: 14px; } }
 @media (max-height: 720px) and (min-width: 761px) and (min-aspect-ratio: 19/20) { .pass { padding: 96px 0 12px; } .pass .crest { display: none; } .pass-card { padding: 44px 28px 18px; } .pass-jon { width: 82px; height: 88px; } .pass .lede { margin-bottom: 14px; } .pass .foot { margin-top: 10px; } }
+

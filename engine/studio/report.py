@@ -1,4 +1,4 @@
-"""Branded Word reports on Jon's Saracen Bridge Analytics master template.
+"""Branded Word reports on Jon's The Bridge master template.
 
 Jon's rule: every report is built by editing the master template, never from a blank document, and the cover,
 header, footer, palette, panels and table styles are preserved. So the body is rebuilt from clones of the
@@ -14,9 +14,32 @@ from datetime import date
 import docx
 from docx.oxml.ns import qn
 
-from . import refdata
+from . import brand, refdata
 
 TEMPLATE = refdata.app_root() / "sources" / "shared" / "Saracen_Bridge_Analytics_Master_Report_Template.docx"
+
+
+COVER = refdata.app_root() / "ui" / "brand" / "report" / "cover.png"
+
+
+def _rename(doc) -> None:
+    """2.4.6: the new name on the template's own words, a cover in type, and no crest in the header. The template file isn't changed."""
+    heads = [s.header for s in doc.sections]
+    for root in [doc.element.body] + [h._element for h in heads] + [s.footer._element for s in doc.sections]:
+        for t in root.iter(qn("w:t")):
+            t.text = brand.clean(t.text)
+    for blip in doc.element.body.iter(qn("a:blip")):
+        doc.part.related_parts[blip.get(qn("r:embed"))]._blob = COVER.read_bytes()
+    for h in heads:
+        for d in list(h._element.iter(qn("w:drawing"))):
+            d.getparent().remove(d)
+        for rid in [k for k, r in h.part.rels.items() if r.reltype.endswith("/image")]:
+            del h.part.rels[rid]
+    for rid in [k for k, r in doc.part.package.rels.items() if r.reltype.endswith("/thumbnail")]:      # the file's preview is the old cover
+        del doc.part.package.rels[rid]
+    c = doc.core_properties
+    for k in ("title", "subject", "author", "keywords", "comments", "last_modified_by", "category"):
+        setattr(c, k, brand.clean(getattr(c, k)))
 
 
 def _set_text(p, text: str) -> None:
@@ -65,6 +88,7 @@ def _cells(tr):
 class Builder:
     def __init__(self):
         self.doc = docx.Document(str(TEMPLATE))
+        _rename(self.doc)
         body = self.doc.element.body
         self.kids = list(body.iterchildren())
         k = self.kids

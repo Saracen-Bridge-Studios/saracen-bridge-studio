@@ -1,4 +1,4 @@
-# Saracen Bridge Studio
+# The Bridge
 
 A standalone production tool: open any section on its own (coverage, scheduling, incentives, BFI, sales, brands, finance,
 greenlight, term sheets), or launch Aiden (storyboard) and FRAT (visual feedback). No ChatGPT, no cloud.

@@ -128,7 +128,7 @@ def read(filename: str, data: bytes, breakdown: dict, settings: dict, *, progres
     leads = [c["name"] for c in (breakdown.get("cast") or [])[:3]]
     rules = SKILL.read_text(encoding="utf-8")
     core = re.search(r"CORE CONTROLS\n(.*?)(?=\n1\. APPLICANT)", rules, re.S)
-    system = ("You are a UK Film Certification Executive at Saracen Bridge Analytics preparing BFI Cultural Test evidence. "
+    system = ("You are a UK Film Certification Executive at The Bridge preparing BFI Cultural Test evidence. "
               "Use UK English. " + (core.group(1).strip() if core else "Never invent facts or award unsupported points.") + "\n\n"
               "TASK: For every scene shown, record: country, the country where the scene's story is set (as the script states or "
               "clearly implies; 'Unclear' if it can't be told; 'At sea' only if no country applies); place, the town, region or "

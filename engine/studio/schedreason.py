@@ -69,7 +69,7 @@ def _schema(numbers: list[int], max_days: int) -> dict:
                            "risks": {"type": "array", "maxItems": 8, "items": {"type": "string"}}}}
 
 
-SYSTEM = ("You are an experienced 1st assistant director scheduling an independent feature for Saracen Bridge. You are "
+SYSTEM = ("You are an experienced 1st assistant director scheduling an independent feature for The Bridge. You are "
           "given every scene and a starting stripboard the Studio has already optimised by arithmetic (fewest days, then company "
           "moves, then days actors are held). Reason out the shooting order a real production would use, changing the board "
           "only where it helps:\n"

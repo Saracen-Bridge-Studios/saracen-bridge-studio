@@ -37,7 +37,7 @@ def _h(s: str) -> str:
 
 def create_app(data: Path | str, *, livekit: dict | None = None, push=None) -> FastAPI:
     store = Store(Path(data))
-    app = FastAPI(title="Saracen Bridge Room hub", version=VERSION, docs_url=None, redoc_url=None)
+    app = FastAPI(title="The Bridge Room hub", version=VERSION, docs_url=None, redoc_url=None)
     app.state.store = store
     app.state.livekit = livekit or {}
     app.state.push = push

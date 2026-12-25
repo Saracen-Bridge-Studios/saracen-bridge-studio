@@ -1,4 +1,4 @@
-// Saracen Bridge Studio, web version, on Cloudflare (1.3.13).
+// The Bridge, web version, on Cloudflare (1.3.13).
 // One Durable Object ("studio") owns one container running the Studio. Every request is passed to it; the container
 // starts on the first request, sleeps after 30 minutes with no one using it, and keeps its data in R2 (see
 // cloud_sync.py). Secrets (set in the Worker's Settings › Variables and Secrets, never in this file):
@@ -134,7 +134,7 @@ export class Studio extends DurableObject<Env> {
     try {
       await this.starting;
     } catch {
-      return new Response("Saracen Bridge Studio is starting. Please refresh in a moment.", { status: 503, headers: { "retry-after": "5" } });
+      return new Response("The Bridge is starting. Please refresh in a moment.", { status: 503, headers: { "retry-after": "5" } });
     }
     const url = new URL(request.url);
     const host = url.host;
