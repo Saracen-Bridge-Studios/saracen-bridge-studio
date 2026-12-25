@@ -1493,13 +1493,23 @@ const ladderWeight = k => (LADDER.find(([n]) => n === k) || [k, 0])[1];
    Choosing an attachment status on an actor's or director's profile attaches them; the package stays on this computer
    until it goes into a valuation (Territory valuation, where it is saved with the estimate). */
 let SALES_PKG = null, SALES_PKG_APPLY = false;
+/* 2.4.10 (S-198): what the browser keeps is kept per person, so someone else signing in on the same computer never sees it. A package saved
+   before this has no name on it: on the web only an admin, who may see everything, gets it; for anyone else it is thrown away. */
+const mineKey = k => WEB.web ? `${k}:${(WEB.user || {}).email || ""}` : k;
+function mineGet(k) {
+  try {
+    const old = WEB.web ? localStorage.getItem(k) : null;
+    if (old !== null) { if ((WEB.user || {}).role === "admin" && localStorage.getItem(mineKey(k)) === null) localStorage.setItem(mineKey(k), old); localStorage.removeItem(k); }
+    return localStorage.getItem(mineKey(k));
+  } catch (e) { return null; }
+}
 const PKG_WATCH = new Set();
 function salesPkg() {
-  if (!SALES_PKG) { try { SALES_PKG = JSON.parse(localStorage.getItem("sb-sales-package") || "null"); } catch (e) { SALES_PKG = null; }
+  if (!SALES_PKG) { try { SALES_PKG = JSON.parse(mineGet("sb-sales-package") || "null"); } catch (e) { SALES_PKG = null; }
     if (!SALES_PKG || !Array.isArray(SALES_PKG.actors) || !Array.isArray(SALES_PKG.directors)) SALES_PKG = { actors: [], directors: [] }; }
   return SALES_PKG;
 }
-function pkgSave() { try { localStorage.setItem("sb-sales-package", JSON.stringify(SALES_PKG)); } catch (e) { /* private window */ } PKG_WATCH.forEach(f => { try { f(); } catch (e) { PKG_WATCH.delete(f); } }); }
+function pkgSave() { try { localStorage.setItem(mineKey("sb-sales-package"), JSON.stringify(SALES_PKG)); } catch (e) { /* private window */ } PKG_WATCH.forEach(f => { try { f(); } catch (e) { PKG_WATCH.delete(f); } }); }
 function pkgFind(kind, name) { return salesPkg()[kind].find(x => x.name.toLowerCase() === String(name).toLowerCase()); }
 function pkgAttach(kind, name, status, extra = {}) {
   const pk = salesPkg(), had = pkgFind(kind, name);
@@ -2670,8 +2680,8 @@ const PANELS = {
   async agents(box) {
     const R = await api.get("/api/agents");
     const FL = R.fit_labels, FITS = R.fits, GN = Object.fromEntries(R.genres.map(g => [g.id, g.name]));
-    const me = () => { try { return localStorage.getItem("sb-assessor") || ""; } catch (_) { return ""; } };
-    const rememberMe = n => { try { localStorage.setItem("sb-assessor", n); } catch (_) {} };
+    const me = () => { return mineGet("sb-assessor") || ""; };
+    const rememberMe = n => { try { localStorage.setItem(mineKey("sb-assessor"), n); } catch (_) {} };
     const scoreCell = r => r.result && r.result.status === "SCORED"
       ? el("b", { style: "font-size:18px" }, `${r.result.adjustedScore}`, el("span", { class: "muted small" }, "/100")) : el("span", { class: "muted small" },
         { NEEDS_REVIEW: "Genre fit unverified", SCOPE_MISMATCH: "Score unavailable for this mandate", INVALID_INPUT: "Unrated" }[(r.result || {}).status] || "—");

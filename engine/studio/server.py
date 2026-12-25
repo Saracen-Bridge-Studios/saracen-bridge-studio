@@ -87,7 +87,10 @@ async def _web_gate(request, call_next):
                                                                 "Switch back to your own Library to run or change anything.", "viewing": viewing})
     request.state.viewing = viewing
     with store.as_user(viewing or user.get("email", "")):  # 1.3.11: this person's own Library, and only theirs
-        return await call_next(request)
+        res = await call_next(request)
+    if path.startswith("/api/") and "cache-control" not in res.headers:      # 2.4.10 (S-198): a kept copy is never shown without asking who it's for
+        res.headers["Cache-Control"] = "private, no-cache"
+    return res
 
 
 def _web_user(request) -> dict:

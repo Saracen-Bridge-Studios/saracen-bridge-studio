@@ -12,6 +12,7 @@ Tim: "for the auto sign out make sure to save anything if someone is typing into
 - New: a Setup guide that ticks itself off, in the menu and on Home until it's done or hidden. (S-195, Jon)
 - Changed: the line on the sign-in page is now "Bridging the gap from script to screen". (S-196, Jon)
 - Fixed: an empty Library on the web said everything stays on this computer. (S-197)
+- Fixed: the cast package for a sales estimate was kept per computer, so a second person signing in on the same browser would have seen it. It's now kept per person. Tim: "no one should be able to see other users info other than jon and i". Checked with a second member trying every address on the site: nothing of anyone else's came back. (S-198)
 
 ## 2.4.9 (25 Dec 2026), the music plays every time
 Tim: "the sound still cuts out and only works half the time  im on my 5090 so thats not the issue".
