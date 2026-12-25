@@ -741,7 +741,7 @@ function buildNav(route) {
   put(nav, link("#/", "Home", "home"),
     CAT.groups.map(g => [el("div", { class: "grp" }, g), CAT.tools.filter(t => t.group === g && t.menu !== false).map(t => link(`#/tool/${t.id}`, t.name, ICONS[t.id] ? t.id : "file"))]),
     el("div", { class: "grp" }, "Studio"), WEB.web ? null : link("#/room", "Room", "users", typeof roomBadge === "function" ? roomBadge() : null),
-    link("#/library", "Library", "library"), seesBugs() ? link("#/bugs", "Bug reports", "bug", BUGS_OPEN || null) : null, link("#/settings", "Settings", "settings"));
+    link("#/library", "Library", "library"), seesBugs() ? link("#/bugs", "Bug reports", "bug", BUGS_OPEN || null) : null, link("#/guide", "Setup guide", "check"), link("#/settings", "Settings", "settings"));
   /* on a short window the rail scrolls: keep the page you're on in view (1.2.1) */
   const cur = nav.querySelector('[aria-current="page"]');
   requestAnimationFrame(() => { if (cur) cur.scrollIntoView({ block: "nearest" }); navFade(); });
@@ -766,13 +766,76 @@ function webFoot(foot) {
     el("div", { class: "ver" }, el("span", {}, VERSION ? `v${VERSION}` : ""),
       el("span", { class: "privacy on", role: "status", title: "Signed in over a secure connection to your company's server." }, el("i", { class: "lamp", "aria-hidden": "true" }), "Team · secure")));
 }
+/* 2.4.10 (Tim, 25 Dec: "make sure to save anything if someone is typing into a window ... so it reloads and avoids lost work"): whatever a person has changed on
+   the page they're on goes to their own folder on the server a second after they pause, and is put back when they sign in again or reload. It isn't
+   kept in the browser, where the next person at a shared computer could read it. Never a password, a key, or anything in Settings. */
+const DRAFT = { items: new Map(), timer: 0, sent: false, putting: false };
+const draftArea = e => e.closest(".ask") ? "ask" : e.closest(".bug-modal") ? "bug" : e.closest(".scrim") ? "box" : app().contains(e) ? "page" : "";
+const draftRoot = a => a === "ask" ? document.querySelector(".ask") : a === "bug" ? document.querySelector(".bug-modal") : a === "page" ? app() : null;
+const draftable = e => e.matches && e.matches("input, textarea, select") && !["password", "file", "search", "submit", "button", "hidden"].includes(e.type) && !location.hash.startsWith("#/settings") && !!draftArea(e);
+function draftLabel(e) {
+  let t = e.getAttribute("aria-label") || e.name || ""; const l = !t && e.closest("label");
+  if (l) { const c = l.cloneNode(true); c.querySelectorAll("input, textarea, select, button").forEach(x => x.remove()); t = c.textContent; }
+  return (t || e.placeholder || "").trim().replace(/\s+/g, " ").slice(0, 160);
+}
+const draftSame = (root, e) => [...root.querySelectorAll(e.tag || e.tagName.toLowerCase())].filter(x => x.type === e.type && draftLabel(x) === (e.label ?? draftLabel(e)));
+const draftValue = e => e.type === "checkbox" || e.type === "radio" ? e.checked : e.value;
+function draftNote(e) {
+  if (!WEB.web || WEB.viewing || !draftable(e)) return; const area = draftArea(e), root = draftRoot(area) || e.closest(".scrim"), it = { area, tag: e.tagName.toLowerCase(), type: e.type, label: draftLabel(e), value: draftValue(e) }; it.nth = Math.max(0, draftSame(root, it).indexOf(e));
+  DRAFT.items.set([area, it.tag, it.type, it.label, it.nth].join("|"), Object.assign(it, { node: e })); clearTimeout(DRAFT.timer); DRAFT.timer = setTimeout(() => draftSend().catch(() => {}), 1000);
+}
+function draftBody(chat) {
+  const items = []; for (const [k, i] of DRAFT.items) { const on = i.node && i.node.isConnected; if (!on && i.area !== "page") { DRAFT.items.delete(k); continue; } const { node, ...it } = i; if (on) it.value = draftValue(node); if ((it.area === "ask" || it.area === "bug") && !it.value) continue; items.push(it); }
+  const tabs = [...app().querySelectorAll(".tabs button[aria-pressed=true]")].map(b => b.textContent.trim());                /* the tabs that were open */
+  return { page: location.hash || "#/", items, chat: chat || [], tabs };
+}
+async function draftSend(chat, get = fetch) {
+  clearTimeout(DRAFT.timer); const b = draftBody(chat), any = b.items.length || b.chat.length; if (!WEB.web || (!any && !DRAFT.sent)) return false;
+  const r = await get("/api/web/draft", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b), keepalive: b.items.length < 40 && JSON.stringify(b).length < 60000 }); if (!r.ok) throw new Error("not kept"); DRAFT.sent = !!any; return !!any;
+}
+for (const w of ["input", "change"]) document.addEventListener(w, e => { if (e.isTrusted && e.target instanceof Element) draftNote(e.target); }, true);
+addEventListener("hashchange", () => { if (DRAFT.putting) return; for (const [k, i] of DRAFT.items) if (i.area === "page") DRAFT.items.delete(k); draftSend().catch(() => {}); });
+document.addEventListener("visibilitychange", () => { if (document.hidden && DRAFT.items.size) draftSend().catch(() => {}); });
+/* back after a sign-in or a reload: true when there is something to put back, and the page it belongs to is now the one in the address */
+async function draftBack() {
+  let from = false; try { from = sessionStorage.getItem("sb-back") === "1"; sessionStorage.removeItem("sb-back"); } catch (e) { /* storage is off */ }
+  const nav = performance.getEntriesByType("navigation")[0], again = nav && nav.type === "reload"; if (!WEB.web || WEB.viewing || !(from || again)) return null;
+  const d = await api.get("/api/web/draft").catch(() => null); if (!d || !(d.items || []).length && !(d.chat || []).length || Date.now() / 1000 - d.at > 14 * 86400) return null;
+  if (!from && d.page !== (location.hash || "#/")) return null;
+  if (d.chat && d.chat.length && !ASK.msgs.length) { ASK.msgs = d.chat; askSave(); }
+  DRAFT.putting = true; DRAFT.sent = true; if (d.items.length && d.page !== (location.hash || "#/")) history.replaceState(null, "", "/" + d.page);
+  try { if (d.items.length) sessionStorage.removeItem("sb-open"); } catch (e) { /* storage is off */ }
+  return d;
+}
+async function draftPut(d) {
+  const wait = ms => new Promise(r => setTimeout(r, ms)), left = new Set(d.items.filter(i => i.area !== "box")), lost = d.items.filter(i => i.area === "box" && typeof i.value === "string" && i.value.trim()), did = new Map();
+  try {
+    if (d.items.some(i => i.area === "ask")) askToggle(true); if (d.items.some(i => i.area === "bug")) reportBug();
+    for (let n = 0; n < 12 && (d.tabs || []).length && !app().querySelector(".tabs button"); n++) await wait(150);
+    for (const t of d.tabs || []) { const b = [...app().querySelectorAll(".tabs button")].find(x => x.textContent.trim() === t); if (b && b.getAttribute("aria-pressed") !== "true") { b.click(); await wait(250); } }
+    const set = (e, i) => { if (typeof i.value === "boolean") { if (e.checked !== i.value) e.click(); } else { e.value = i.value; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); } };
+    const find = i => { const root = draftRoot(i.area); return root && draftSame(root, i)[i.nth]; };
+    for (let n = 0; n < 45 && left.size; n++) {
+      /* choices first: they decide which boxes the page shows */
+      for (const i of [...left].sort((a, b) => (b.tag === "select") - (a.tag === "select"))) { const e = find(i); if (!e || e.disabled || i.tag === "select" && ![...e.options].some(o => o.value === i.value)) continue; if (draftValue(e) !== i.value) set(e, i); did.set(i, e); left.delete(i); if (i.tag === "select") break; }
+      await wait(left.size ? 180 : 0);
+    }
+    await wait(900); for (const [i] of did) { const e = find(i); if (e && draftValue(e) !== i.value) set(e, i); if (e) draftNote(e); }
+  } finally { DRAFT.putting = false; }
+  lost.push(...[...left].filter(i => typeof i.value === "string" && i.value.trim() && i.tag !== "select"));
+  if (did.size) toast("ok", "Your typing is back", "It was saved when you left this page.");
+  if (lost.length) await modal({ icon: "doc", title: did.size ? "Some of your typing needs putting back by hand" : "Here's what you were typing", body: ["The boxes it was in aren't open now. Copy what you need.", ...lost.map(i => el("label", { class: "f" }, i.label || "Text", el("textarea", { rows: 4, readonly: true, style: "width:100%" }, i.value)))], actions: [["Done", true, true]] });
+  if (d.chat && d.chat.length && !did.size && !lost.length) toast("ok", "Your chat with Jonny is back", null);
+  draftSend().catch(() => {});
+}
 /* 2.4.7 (Tim, 25 Dec: "log in time out to the log in page when no use for 30 min"): thirty minutes with no mouse, key, touch or scroll in any
    open tab signs out, with a minute's warning. The page's own check-ins say they aren't use. Work being sent or an answer arriving counts as use. */
 function awayWatch(ms) {
   const KEY = "sb-used", real = window.fetch.bind(window); let used = Date.now(), wrote = 0, busy = 0, note = null, over = false;
   const last = () => { let o = 0; try { o = Number(localStorage.getItem(KEY)) || 0; } catch (e) { /* this tab only */ } return Math.max(used, Math.min(o, Date.now())); };
   const touch = () => { if (over || check()) return; used = Date.now(); if (note) { note.remove(); note = null; } if (used - wrote > 3000) { wrote = used; try { localStorage.setItem(KEY, used); } catch (e) { /* this tab only */ } } };
-  const leave = async () => { over = true; try { sessionStorage.removeItem(askKey()); } catch (e) { /* off */ } await real("/api/web/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {}); location.replace("/login?away=1"); };
+  const leave = async () => { over = true; let kept = false, safe = true; try { kept = await draftSend(ASK.msgs.filter(m => !m.live && !m.error).slice(-30).map(({ role, content, sources, cloud }) => ({ role, content, sources, cloud })), real); } catch (e) { safe = false; kept = DRAFT.sent; }
+    if (safe) try { sessionStorage.removeItem(askKey()); } catch (e) { /* off */ } await real("/api/web/logout", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).catch(() => {}); location.replace("/login?away=1" + (kept ? "&kept=1" : "")); };
   function check() {
     if (over) return true; if (busy) used = Date.now(); const left = ms - (Date.now() - last()); if (left <= 0) { leave(); return true; }
     if (left > 60000) { if (note) { note.remove(); note = null; } return false; }
@@ -787,7 +850,7 @@ function awayWatch(ms) {
   for (const w of ["pointerdown", "pointermove", "keydown", "wheel", "touchstart", "scroll"]) addEventListener(w, touch, { passive: true, capture: true });
   document.addEventListener("visibilitychange", check); addEventListener("focus", check); setInterval(check, Math.min(5000, ms / 10)); touch();
 }
-async function webSignOut() { try { sessionStorage.removeItem(askKey()); } catch (e) { /* off */ } await api.post("/api/web/logout", {}).catch(() => {}); location.href = "/login"; }
+async function webSignOut() { await draftSend().catch(() => {}); try { sessionStorage.removeItem(askKey()); } catch (e) { /* off */ } await api.post("/api/web/logout", {}).catch(() => {}); location.href = "/login"; }
 function engineChip() {
   /* Tim, 13 Oct: no model names here. Local compute (this computer) or cloud compute (the user's own AI account), one click apart. */
   const foot = document.getElementById("side-foot");
@@ -986,6 +1049,7 @@ async function route() {
     if (kind === "work") return await workPage();
     if (kind === "removed") return await removedPage();
     if (kind === "bugs") return await bugsPage();
+    if (kind === "guide") return await guidePage();
     if (kind === "settings") return await settings();
     if (kind === "room" && WEB.web) topbar(["Studio", "Room"]);
     if (kind === "room") return WEB.web ? put(app(), el("h1", {}, "The Room"), el("p", { class: "lede" }, "The Room comes to the web version in a later step. For now it runs in the desktop Studio and the iPhone app.")) : await roomRoute(a, b);
@@ -1024,7 +1088,7 @@ async function home() {
         el("a", { href: "#/library" }, total ? `${plural(total, "item")} in your Library` : "Your Library is empty"),
         el("a", { href: "#/settings" }, el("span", { class: "dot " + (aiOn ? "ok" : "warn") }), aiOn ? `AI writing is on${engine || !cloudOn ? "" : `, through ${AI.cloud.name}`}` : "AI writing is off. Set it up")));
   const note = motionNote(); put(app(), hero, note,
-    workStrip(),
+    guideStrip(), workStrip(),
     recent.length ? [el("div", { class: "section-title" }, "Continue"),
       el("div", { class: "continue" }, recent.slice(0, 4).map(recentCard))] : null,
     screenplay(recent),
@@ -1078,6 +1142,7 @@ function runList(runs, opts = {}) {
     return el("a", { href: `#/run/${r.tool}/${r.id}` },
       el("span", {}, el("span", { class: "ttl" }, r.title), v, el("span", { class: "meta" }, `${(toolById(r.tool) || { name: r.tool }).name}${facts ? " · " + facts : ""}`)),
       el("span", { class: "row-end" }, el("span", { class: "when" }, String(r.created).replace("T", " ").slice(0, 16)),
+        opts.remove ? el("button", { type: "button", class: "row-x", title: "Rename", "aria-label": `Rename ${r.title}`, onclick: e => { e.preventDefault(); e.stopPropagation(); renameRun(r, opts.remove); } }, icon("agreement")) : null,
         opts.remove ? el("button", { type: "button", class: "row-x", title: "Remove from the Library", "aria-label": `Remove ${r.title} from the Library`, onclick: e => {
           e.preventDefault(); e.stopPropagation(); removeRun(r, opts.remove); } }, icon("trash")) : null));
   }));
@@ -3106,6 +3171,58 @@ function coverageView(cov) {
     el("div", { class: "colophon" }, `Written ${cov.date} by ${cov.made_with.model} (${cov.made_with.engine}, ${cov.made_with.mode || "quick"} reasoning), ${plural(cov.made_with.parts_read, "part")} read, ${Math.round(cov.made_with.seconds)} s. The verdict and readiness score are the model's proposals: The Bridge rules for both are open questions (G-01, G-02).`));
 }
 
+/* ---------------- a film's name and notes (2.4.10) ---------------- */
+async function renameRun(r, after) {
+  const same = ((await api.get(`/api/runs?q=${encodeURIComponent(r.title)}&limit=1000`).catch(() => ({ runs: [] }))).runs || []).filter(x => x.title.trim().toLowerCase() === r.title.trim().toLowerCase() && !(x.tool === r.tool && x.id === r.id)).length;
+  const name = el("input", { type: "text", value: r.title, maxlength: 160, "aria-label": "New name", style: "width:100%" }), all = el("input", { type: "checkbox", checked: true });
+  const ask = modal({ icon: "agreement", title: "Rename", body: [name, same ? el("label", { class: "small", style: "display:flex;gap:8px;align-items:center;margin-top:12px" }, all, `Also rename the ${plural(same, "other item")} with this name`) : null,
+    "The Studio keeps this name, even if the script is read again. The file you uploaded keeps its own name."].filter(Boolean), actions: [["Cancel", false], ["Rename", true, true]] });
+  const save = document.querySelector(".scrim:last-of-type .btn.primary"); name.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); save.click(); } }); name.focus(); name.select();
+  if (!(await ask) || !name.value.trim() || name.value.trim() === r.title) return;
+  try { const x = await api.post(`/api/runs/${r.tool}/${encodeURIComponent(r.id)}/rename`, { title: name.value, everywhere: all.checked }); toast("ok", "Renamed", x.renamed > 1 ? `${x.title}, on ${plural(x.renamed, "item")}.` : x.title); if (after) await after(); }
+  catch (e) { toast("bad", "Couldn't rename it", e.message); }
+}
+function filmNotes(title, look) {
+  const list = el("div"), box = el("section", { class: "card film-notes" }, el("h2", {}, "Notes on this project")), say = f => async () => { try { draw((await f()).notes); return true; } catch (e) { toast("bad", "Couldn't save the note", e.message); } };
+  const send = b => api.post("/api/notes", { title, ...b }), when = n => new Date(n.edited || n.at).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  const draw = rows => put(list, rows.length ? rows.map(n => {
+    const row = el("div", { class: "film-note" }), show = () => put(row, el("p", {}, n.text), el("div", { class: "by" }, el("span", {}, `${n.by ? n.by + " · " : ""}${when(n)}${n.edited ? " (edited)" : ""}`), look ? null : [
+      el("button", { type: "button", class: "linkish", onclick: () => { const t = el("textarea", { "aria-label": "Edit note" }, n.text); put(row, t, el("div", { class: "add" }, el("button", { type: "button", class: "btn sm quiet", onclick: show }, "Cancel"), el("button", { type: "button", class: "btn sm primary", onclick: () => say(() => send({ id: n.id, text: t.value }))() }, "Save"))); t.focus(); } }, "Edit"),
+      el("button", { type: "button", class: "linkish", onclick: async () => { if (await modal({ icon: "trash", title: "Remove this note?", body: ["It can't be put back."], actions: [["Keep it", false], ["Remove", true, true]] })) say(() => send({ id: n.id, remove: true }))(); } }, "Remove")]));
+    show(); return row; }) : look ? el("p", { class: "muted" }, "No notes yet.") : null);
+  if (!look) { const t = el("textarea", { placeholder: "Add a note. Everything in your Library with this title shows it.", "aria-label": "New note" }); box.append(t, el("div", { class: "add" }, el("button", { type: "button", class: "btn sm primary", onclick: async () => { if (!t.value.trim()) return t.focus(); if (await say(() => send({ text: t.value }))()) t.value = ""; } }, "Add note"))); }
+  box.append(list); api.get(`/api/notes?title=${encodeURIComponent(title)}`).then(r => draw(r.notes)).catch(() => {}); return box;
+}
+
+/* ---------------- the setup guide (2.4.10). Jon, 22 Dec: "We need a walk through set up guide" ---------------- */
+const guideKey = () => `sb-guide:${(WEB.user || {}).email || "local"}`;
+async function guideSteps() {
+  const { runs } = await api.get("/api/runs?limit=1000").catch(() => ({ runs: [] })), has = f => runs.some(f), aiOn = AI.connected || !!(AI.cloud && AI.cloud.active && AI.cloud.active.writing) || !!(WEB.ai && WEB.ai.ready), admin = (WEB.user || {}).role === "admin", scripts = has(r => (r.summary || {}).scene_count !== undefined);
+  return [
+    { t: "Connect the AI", d: !WEB.web ? "Choose the free AI that runs on this computer, or your own cloud account." : admin ? "The company account is shared by the admins. Settings shows which AI is in use." : "Add your own AI key in Settings. The page links to where you get one, and checks it for you.", go: "#/settings", b: "Open Settings", did: aiOn },
+    { t: "Read your first script", d: "Drop in a PDF, Final Draft or Fountain file. You see its scenes, cast and locations. No AI is used for this.", go: "#/tool/coverage", b: "Read a script", did: scripts },
+    { t: "Check the name", d: "The Studio takes a project's name from the title page. If it's wrong, open the project and press Rename.", go: "#/library", b: "Open the Library", did: false, maybe: true },
+    { t: "Write the coverage", d: "Open the script and press Write coverage. The AI reads all of it and writes an 11-section report you can download as a Word document. You can keep working while it does.", go: "#/tool/coverage", b: "Go to Script Coverage", did: has(r => r.tool !== "lookbook" && (r.summary || {}).verdict) },
+    { t: "Build a schedule and budget", d: "Pick the script, the country and the region. You get shooting days, a stripboard and a budget from the rate cards. Lines it can't price say so.", go: "#/tool/schedule", b: "Go to Scheduling", did: has(r => (r.summary || {}).budget_total !== undefined) },
+    { t: "Keep notes", d: "Every project has a notes section on its page, saved with your name and the date.", go: "#/library", b: "Open the Library", did: false, maybe: true },
+    admin && WEB.web ? { t: "Add your team", d: "Give each person their own sign-in. They see only their own work.", go: "#/settings", b: "Open Settings", did: false, maybe: true } : null,
+    { t: "Get help", d: "Jonny, bottom right, answers questions about any page. If something looks broken, press Report a bug at the top.", did: false, maybe: true, ask: true },
+  ].filter(Boolean);
+}
+async function guidePage() {
+  topbar(["Studio", "Setup guide"]); const steps = await guideSteps();
+  put(app(), el("h1", {}, "Setting up The Bridge"), el("p", { class: "lede" }, "From signing in to your first budget. Steps tick themselves off as you do them."),
+    el("ol", { class: "guide-steps" }, steps.map((s, i) => el("li", { class: "guide-step" + (s.did ? " did" : "") }, el("span", { class: "mark-n", role: s.did ? "img" : null, "aria-label": s.did ? "Done" : null }, s.did ? icon("check") : i + 1), el("div", {}, el("h2", {}, s.t), el("p", {}, s.d)),
+      s.ask ? el("button", { type: "button", class: "btn sm", onclick: () => askToggle(true) }, "Ask Jonny") : el("a", { class: "btn sm", href: s.go }, s.b)))));
+}
+function guideStrip() {
+  const box = el("div"); let off = false; try { off = localStorage.getItem(guideKey()) === "off"; } catch (e) { /* ask again next time */ } if (off || WEB.viewing) return box;
+  guideSteps().then(all => { const steps = all.filter(s => !s.maybe), n = steps.filter(s => s.did).length; if (n === steps.length) return;
+    put(box, el("div", { class: "notice" }, el("div", { class: "ic" }, icon("check")), el("div", { class: "grow" }, el("div", {}, n ? `Setup: ${n} of ${steps.length} steps done` : "New here? Start with the setup guide"), el("div", { class: "sub" }, `Next: ${steps.find(s => !s.did).t.toLowerCase().replace(/\bai\b/, "AI")}.`)),
+      el("button", { type: "button", class: "btn sm quiet", onclick: () => { try { localStorage.setItem(guideKey(), "off"); } catch (e) { /* only for now */ } box.remove(); } }, "Hide"), el("a", { class: "btn sm primary", href: "#/guide" }, "Open the guide"))); });
+  return box;
+}
+
 /* ---------------- runs ---------------- */
 async function runView(toolId, id) {
   const r = await api.get(`/api/runs/${toolId}/${id}`);
@@ -3113,8 +3230,9 @@ async function runView(toolId, id) {
   topbar(["Library", t.name, r.title]);
   const fileIcon = f => /\.docx$/i.test(f) ? "doc" : "file";
   const head = [el("h1", {}, r.title), el("div", { class: "run-meta" }, "Saved " + savedAt(r.created), " · ",
+      WEB.viewing ? null : [el("button", { type: "button", class: "linkish", onclick: () => renameRun({ tool: toolId, id, title: r.title }, () => runView(toolId, id)) }, "Rename"), " · "],
       el("button", { type: "button", class: "linkish", onclick: () => removeRun({ tool: toolId, id, title: r.title }, () => { location.hash = "#/library"; }) }, "Remove from the Library")),
-    r.files.length ? el("div", { class: "files" }, r.files.map(f => el("a", { class: "file", href: `/api/runs/${toolId}/${id}/files/${encodeURIComponent(f)}` }, el("span", { class: "ic" }, icon(fileIcon(f))), f))) : null];
+    r.files.length ? el("div", { class: "files" }, r.files.map(f => el("a", { class: "file", href: `/api/runs/${toolId}/${id}/files/${encodeURIComponent(f)}` }, el("span", { class: "ic" }, icon(fileIcon(f))), f))) : null, filmNotes(r.title, !!WEB.viewing)];
   if (r.tool === "lookbook") return put(app(), ...head, lookbookRun(r));
   const b = r.outputs.breakdown;
   if (!b) {
@@ -3196,7 +3314,7 @@ async function library(only) {
     if (reset) { offset = 0; put(list); }
     const r = await api.get(`/api/runs?tool=${tsel.value}&q=${encodeURIComponent(q.value)}&limit=100&offset=${offset}`);
     offset += r.runs.length;
-    head.textContent = r.total ? `${fmt(r.total)} saved ${r.total === 1 ? "item" : "items"}${WEB.web ? "" : ", all stored on this computer"}.` : (q.value || tsel.value ? "Nothing matches." : "Nothing saved yet. Everything stays on this computer.");
+    head.textContent = r.total ? `${fmt(r.total)} saved ${r.total === 1 ? "item" : "items"}${WEB.web ? "" : ", all stored on this computer"}.` : (q.value || tsel.value ? "Nothing matches." : WEB.web ? "Nothing saved yet." : "Nothing saved yet. Everything stays on this computer.");
     if (r.runs.length) list.append(runList(r.runs, WEB.web && WEB.viewing ? {} : { remove: () => load(true) }));
     else if (reset) put(list, el("div", { class: "drop", style: "border-style:solid" }, el("div", { class: "art" }, icon("library")), el("div", { class: "big" }, "Nothing here yet"), el("p", {}, "Everything you run in any tool is saved here. Open a tool from Home to start.")));
     shown = r.total;
@@ -3859,7 +3977,8 @@ function displayCard() {
     setInterval(checkNewVersion, 60000);       /* 1.3.5: a newer Studio on the server: offer a reload that gets it */
     setInterval(dlWatch, 3000);
     COACH.started = true; coachStart();
+    const back = await draftBack();
     await route();
-    reveal();
+    reveal(); if (back) draftPut(back).catch(() => { DRAFT.putting = false; });
   } catch (e) { reveal(); put(app(), errBox("The engine did not respond: " + e.message)); }
 })();

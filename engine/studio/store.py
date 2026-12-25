@@ -195,6 +195,11 @@ def _clean_titles(con: sqlite3.Connection):
                 pass
         if not new or new == title:
             continue
+        try:
+            if json.loads((home() / "runs" / _slug(tool) / _id(rid) / "run.json").read_text(encoding="utf-8")).get("titled"):
+                continue                                  # 2.4.10: a name someone gave it is never changed
+        except (OSError, ValueError):
+            pass
         con.execute("UPDATE runs SET title = ? WHERE tool = ? AND id = ?", (new, tool, rid))
         con.execute("UPDATE jobs SET title = ? WHERE tool = ? AND run_id = ?", (new, tool, rid))
         f = home() / "runs" / _slug(tool) / _id(rid) / "run.json"
@@ -298,6 +303,40 @@ def update_run(tool: str, run_id: str, outputs: dict | None = None, files: dict[
     with _LOCK:
         con = _index()
         con.execute("INSERT OR REPLACE INTO runs VALUES (?,?,?,?,?,?,?)", _index_row(rec))
+        con.commit()
+        con.close()
+    return rec
+
+
+def rename_run(tool: str, run_id: str, title: str) -> dict:
+    """Give an item a name of the user's own (2.4.10), in its record, its results, the index, the queue and its Word report."""
+    from . import report
+    with _LOCK:
+        rec, d = get_run(tool, run_id)
+        old = rec.get("title")
+        rec["title"], rec["titled"] = title, True
+        for o in (rec.get("outputs") or {}).values():
+            if isinstance(o, dict) and "title" in o:
+                o["title"] = title
+        for i in ((rec.get("inputs") or {}).get("intake"), (rec.get("inputs") or {}).get("info"), rec.get("inputs")):
+            if isinstance(i, dict) and i.get("title") == old:
+                i["title"] = title
+        for key, kind, make in (("coverage", "Script Coverage", report.coverage_docx), ("lookbook", "Look Book Analysis", report.lookbook_docx)):
+            was = [f for f in rec.get("files", []) if f.endswith(f" - {kind}.docx")]
+            if was and isinstance(rec["outputs"].get(key), dict):
+                try:
+                    data = make(rec["outputs"][key])
+                except Exception:  # noqa: BLE001 - keep the report as it was rather than lose it
+                    continue
+                name = f"{title[:60]} - {kind}.docx".replace("/", "-").replace("\\", "-")
+                for f in was:
+                    (d / f).unlink(missing_ok=True)
+                (d / file_name(name)).write_bytes(data)
+                rec["files"] = sorted((set(rec["files"]) - set(was)) | {file_name(name)})
+        write_whole(d / "run.json", json.dumps(rec, indent=1, default=str))
+        con = _index()
+        con.execute("INSERT OR REPLACE INTO runs VALUES (?,?,?,?,?,?,?)", _index_row(rec))
+        con.execute("UPDATE jobs SET title = ? WHERE tool = ? AND run_id = ?", (title, tool, run_id))
         con.commit()
         con.close()
     return rec

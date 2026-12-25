@@ -4,6 +4,15 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 2.4.10 (25 Dec 2026), nothing you type is lost, and Jon's list
+Tim: "for the auto sign out make sure to save anything if someone is typing into a window ... so it reloads and avoids lost work". Jon's bug reports, 22 Dec.
+- New: what you're typing is saved a second after you pause, and put back when you sign in again or reload, on the page and tab you were on, chat with Jonny included. It's kept in your own folder on the server, not in the browser. Never passwords, keys or anything in Settings; a file you'd chosen has to be chosen again. (S-192)
+- New: Rename, on any project's page and in the Library. It covers every item with that name and its Word reports, and the Studio never changes it back. (S-193, Jon)
+- New: notes on each project, with name and date. (S-194, Jon)
+- New: a Setup guide that ticks itself off, in the menu and on Home until it's done or hidden. (S-195, Jon)
+- Changed: the line on the sign-in page is now "Bridging the gap from script to screen". (S-196, Jon)
+- Fixed: an empty Library on the web said everything stays on this computer. (S-197)
+
 ## 2.4.9 (25 Dec 2026), the music plays every time
 Tim: "the sound still cuts out and only works half the time  im on my 5090 so thats not the issue".
 - Fixed: the music is loaded whole and made ready while the page opens, ahead of the 3D, and starts with your first click, tap or key wherever it is. Before, a player not ready 0.4 seconds after signing in left the ride silent. (S-191)

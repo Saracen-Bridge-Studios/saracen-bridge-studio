@@ -14,8 +14,8 @@
 </head>
 <body class="lot-page">
 <div class="lot" aria-hidden="true"></div>
-<p class="lot-line">From script to greenlight.</p>
-<script>if (window.SB_HOLIDAY) document.querySelector(".lot-line").textContent = window.SB_HOLIDAY + " from all of us at The Bridge.";</script>
+<p class="lot-line"><span></span>Bridging the gap from script to screen</p>
+<script>if (window.SB_HOLIDAY) document.querySelector(".lot-line span").textContent = window.SB_HOLIDAY + " from all of us at The Bridge.";</script>
 <main class="pass" id="pass">
   <div class="pass-hang">
   <div class="lanyard" aria-hidden="true"></div>
@@ -48,12 +48,13 @@
         body: JSON.stringify({ email: document.getElementById("email").value, password: document.getElementById("password").value }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.detail || "Couldn't sign in.");
+      try { sessionStorage.setItem("sb-back", "1"); } catch (e) { /* storage is off */ }
       if (window.openGate) await window.openGate(j.user || {}).catch(() => {});
       location.replace("/");
     } catch (e) { msg.textContent = e.message; b.disabled = false; if (window.gateNo) window.gateNo(); }
   });
 </script>
-<script>if (/[?&]away=/.test(location.search)) { document.querySelector(".lede").textContent = "You were signed out after 30 minutes away."; history.replaceState(null, "", "/login"); }</script>
+<script>if (/[?&]away=/.test(location.search)) { document.querySelector(".lede").textContent = "You were signed out after 30 minutes away." + (/[?&]kept=/.test(location.search) ? " What you were typing is saved." : ""); history.replaceState(null, "", "/login"); }</script>
 <script>document.getElementById("pwshow").addEventListener("click",function(){var i=document.getElementById("password"),v=i.type==="password";i.type=v?"text":"password";this.textContent=v?"Hide":"Show";});</script>
 <script type="module">
   /* sound: on for everyone unless they mute it (2.4.4), and remembered. On its own, ahead of the 3D, so it is ready first (2.4.9) */

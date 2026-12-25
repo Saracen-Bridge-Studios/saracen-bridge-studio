@@ -21,9 +21,10 @@ from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
 from . import web
+from . import work
 from . import agents, agreement, assist, bfi, bfiread, brandspot, budget, bugs, casting, coverage, estimates, schedreason, sales, fetch, finance, greenlight, incentive, jobs, keys, knowledge, llm, lookbook, lookups, ocr, producerfee, refdata, script, store, termsheet
 
-VERSION = "2.4.9"
+VERSION = "2.4.10"
 UI_DIR = refdata.app_root() / "ui"
 CATALOG = json.loads((refdata.app_root() / "tools" / "catalog.json").read_text(encoding="utf-8"))
 GENRES = json.loads((refdata.app_root() / "tools" / "genres.json").read_text(encoding="utf-8"))   # Tim's list (1.1.2)
@@ -896,6 +897,8 @@ def fresh_breakdown(tool: str, run_id: str) -> dict:
     except Exception:  # noqa: BLE001 - keep the old reading rather than lose the run
         return rec
     summary = {k: res[k] for k in BREAKDOWN_KEYS} | {"locations": len(res["locations"])}
+    if rec.get("titled"):                                 # 2.4.10: the user's own name for it stays
+        res["title"] = rec["title"]
     title = res["title"] if rec.get("title") in (b.get("title"), script.clean_title(b.get("title") or "")) else None
     if "coverage" in rec.get("outputs", {}) and res["scene_count"] != b.get("scene_count"):
         summary["coverage_stale"] = True                  # written from the old reading: offer to write it again
@@ -991,6 +994,47 @@ def run_detail(tool: str, run_id: str):
         return fresh_breakdown(tool, run_id)
     except FileNotFoundError as e:                     # removed, or never there: said plainly, not "Internal Server Error"
         raise HTTPException(404, "That item is no longer in the Library.") from e
+
+
+# ---------- names, notes and typing kept for later (2.4.10) ----------
+def _work(fn, *a, **k):
+    try:
+        return fn(*a, **k)
+    except work.WorkError as e:
+        raise HTTPException(e.status, str(e)) from e
+    except FileNotFoundError as e:
+        raise HTTPException(404, "That item is no longer in the Library.") from e
+
+
+@app.post("/api/runs/{tool}/{run_id}/rename")
+def run_rename(tool: str, run_id: str, body: dict = Body(...)):
+    return _work(work.rename, tool, run_id, body.get("title"), bool(body.get("everywhere", True)))
+
+
+@app.get("/api/notes")
+def notes_list(title: str):
+    return {"notes": work.notes(title)}
+
+
+@app.post("/api/notes")
+def notes_change(request: Request, body: dict = Body(...)):
+    """Add a note, or with an id change it, or with remove take it away."""
+    title, nid = str(body.get("title") or ""), str(body.get("id") or "")
+    if nid and body.get("remove"):
+        return {"notes": _work(work.remove_note, title, nid)}
+    if nid:
+        return {"notes": _work(work.edit_note, title, nid, body.get("text"))}
+    return {"notes": _work(work.add_note, title, body.get("text"), _web_user(request).get("name", ""))}
+
+
+@app.get("/api/web/draft")
+def draft_get():
+    return work.draft()
+
+
+@app.put("/api/web/draft")
+def draft_put(body: dict = Body(...)):
+    return _work(work.save_draft, body)
 
 
 # ---------- schedule & budget (1.0.4) ----------
