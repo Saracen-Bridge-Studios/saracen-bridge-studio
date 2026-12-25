@@ -5,6 +5,9 @@ window.SB_MOTION = (() => {
   let pref = "auto"; try { const v = localStorage.getItem("sb-motion"); if (v === "full" || v === "still") pref = v; } catch (e) { /* storage is off */ }
   const os = matchMedia("(prefers-reduced-motion: reduce)").matches, calm = pref === "still"; document.documentElement.classList.toggle("calm", calm); return { pref, os, calm };
 })();
+/* 2.4.5 (Tim, 25 Dec 2026: "can we have a happy holidays message on the studio"): the gate's sign and the greetings say it from
+   24 December to 1 January, by the visitor's own clock, and go back to normal by themselves. */
+window.SB_HOLIDAY = (d => { const m = d.getMonth(), n = d.getDate(); return (m === 11 && n >= 24) || (m === 0 && n === 1) ? "Happy holidays" : ""; })(new Date());
 /* 2.3.0: the Studio's themes. Loaded in the head, before anything is drawn, so a page never flashes the wrong colours.
    The colours themselves are in studio.css (html[data-theme=...]); this keeps the list, the choice, and what the 3D bridge and Jonny wear. */
 window.SB_THEME = (() => {

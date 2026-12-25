@@ -11,6 +11,7 @@ import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
+import { snowfall, strand } from "./holiday.js";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 
 import { paceOf } from "./lot.js"; export { createLot } from "./lot.js"; export { createJonny } from "./jonny.js";   /* same three.js, one download */
@@ -51,7 +52,7 @@ function paperTexture() {
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
 }
 
-export function createScene({ shot = "home", calm = false } = {}) {
+export function createScene({ shot = "home", calm = false, holiday = false } = {}) {
   const canvas = document.createElement("canvas"); canvas.className = "gl"; canvas.setAttribute("aria-hidden", "true");
   const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; renderer.setClearColor(0x050505, 1);
@@ -112,6 +113,8 @@ export function createScene({ shot = "home", calm = false } = {}) {
 
   const water = new Reflector(new PlaneGeometry(420, 260), { textureWidth: 512, textureHeight: 512, clipBias: .003, shader: waterShader, multisample: 0 });
   water.material.transparent = true; water.material.fog = false; water.rotation.x = -Math.PI / 2; water.position.y = WATER; scene.add(water);
+  /* 2.4.5: snow over the water, and coloured lights along the arch, for the holidays only */
+  const xmas = []; if (holiday) { const v = new Vector3(), list = []; for (const rib of ribs) for (let i = 0; i <= 64; i++) { rib.getPoint(i / 64, v); list.push([v.x, v.y - .55, v.z, .75, 0, i]); } const s = strand(list); s.material.uniforms.on.value = 1; const f = snowfall({ n: 2600, box: [70, 40, 64], floor: WATER, size: 1.5 }); scene.add(s, f); xmas.push(s.material, f.material); }
 
   const target = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 });
   const composer = new EffectComposer(renderer, target); composer.addPass(new RenderPass(scene, camera));
@@ -132,7 +135,7 @@ export function createScene({ shot = "home", calm = false } = {}) {
   }
   function step(dt) {
     T += dt; enter += dt / 2.4; ptr.x += (ptr.tx - ptr.x) * Math.min(1, dt * 2.4); ptr.y += (ptr.ty - ptr.y) * Math.min(1, dt * 2.4); scroll += (tScroll - scroll) * Math.min(1, dt * 5);
-    water.material.uniforms.time.value = T;
+    water.material.uniforms.time.value = T; xmas.forEach(m => { m.uniforms.time.value = T; });
     seeds.forEach((q, i) => { const u = (q.o + T * .012 * q.s) % 1, x = MathUtils.lerp(-62, 62, u), fade = Math.min(1, Math.min(u, 1 - u) * 9);
       o.position.set(x, q.h + Math.sin(T * .5 * q.s + q.r) * .5, q.z); o.rotation.set(Math.sin(T * .31 + q.r) * .5, q.r + T * .22 * q.s, Math.cos(T * .27 + q.r) * .35); o.scale.setScalar(q.s * fade); o.updateMatrix(); pages.setMatrixAt(i, o.matrix); }); pages.instanceMatrix.needsUpdate = true;
     for (let i = 0; i < 10; i++) { const u = (i / 5 + T * .055) % 1; ribs[i % 2].getPoint(u, o.position); o.position.y += .4; o.rotation.set(0, 0, 0); o.scale.setScalar(Math.sin(u * Math.PI) * .9 + .1); o.updateMatrix(); sparks.setMatrixAt(i, o.matrix); } sparks.instanceMatrix.needsUpdate = true;
@@ -141,7 +144,7 @@ export function createScene({ shot = "home", calm = false } = {}) {
   const draw = () => composer.render();
   function size() {
     if (!host) return; const w = Math.max(2, host.clientWidth), h = Math.max(2, host.clientHeight), r = Math.min(window.devicePixelRatio || 1, ratio);
-    renderer.setPixelRatio(r); renderer.setSize(w, h, false); composer.setPixelRatio(r); composer.setSize(w, h); bloom.setSize(w * r / 2, h * r / 2); camera.aspect = w / h; place(); if (!raf) draw();
+    xmas.forEach(m => { m.uniforms.scale.value = h * r / (2 * Math.tan(22 * Math.PI / 180)); }); renderer.setPixelRatio(r); renderer.setSize(w, h, false); composer.setPixelRatio(r); composer.setSize(w, h); bloom.setSize(w * r / 2, h * r / 2); camera.aspect = w / h; place(); if (!raf) draw();
   }
   /* a machine that can't keep up gets fewer pixels, then no glow, then fewer pictures a second with room left for the page in between.
      It never stops (2.4.4). It only steps down, and it is remembered for a day. */

@@ -114,7 +114,7 @@ function motionNote() {
   return box;
 }
 async function bridgeIn(host, shot) {
-  try { if (!GL) { const m = await import(`/ui/scene3d.js?v=${VERSION}`); GL = GL || m.createScene({ shot, calm: calmNow() }); } } catch (e) { GL = GL || pictureOf("bridge"); }
+  try { if (!GL) { const m = await import(`/ui/scene3d.js?v=${VERSION}`); GL = GL || m.createScene({ shot, calm: calmNow(), holiday: !!window.SB_HOLIDAY }); } } catch (e) { GL = GL || pictureOf("bridge"); }
   if (!host.isConnected) return null;
   GL.theme(SB_THEME.three); host.classList.add("has-gl"); GL.mount(host, shot); return GL;
 }
@@ -1032,7 +1032,7 @@ async function home() {
   const engine = WEB.web ? (AI.connected ? "AI brain" : null) : AI.connected ? "Local compute" : null;   /* Tim, 13 Oct: no model names on screen; Settings has them */
   const cloudOn = !!(AI.cloud && AI.cloud.active && (AI.cloud.active.chat || AI.cloud.active.writing)), aiOn = AI.connected || cloudOn;
   const hour = new Date().getHours(), first = ((WEB.user || {}).name || "").trim().split(/\s+/)[0];
-  const hello = (hour < 5 || hour >= 18 ? "Good evening" : hour < 12 ? "Good morning" : "Good afternoon") + (first ? `, ${first}` : "");
+  const hello = (window.SB_HOLIDAY ? window.SB_HOLIDAY : hour < 5 || hour >= 18 ? "Good evening" : hour < 12 ? "Good morning" : "Good afternoon") + (first ? `, ${first}` : "");
   /* 1.5.0 (Tim, 21 Dec: "modernize and make it look a little clasier"): the bridge, one question, one gold action; then the tools
      set like a film's credits, by department, instead of a wall of matching cards */
   const hero = el("section", { class: "hero" },

@@ -13,6 +13,7 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { dressLot } from "./holiday.js";
 import { Reflector } from "three/examples/jsm/objects/Reflector.js";
 
 const SHORE = -188, SPAN = 66, TOP = 40, FAR = -262, PI = Math.PI;
@@ -48,7 +49,7 @@ const roadShader = {
     }`,
 };
 
-export function createLot({ calm = false } = {}) {
+export function createLot({ calm = false, holiday = false } = {}) {
   const canvas = document.createElement("canvas"); canvas.className = "gl"; canvas.setAttribute("aria-hidden", "true");
   const renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
   renderer.toneMapping = ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1; renderer.setClearColor(0x030303, 1);
@@ -139,7 +140,8 @@ export function createLot({ calm = false } = {}) {
   });
   /* festoons across the road, and palms with lights wound round them */
   for (let j = 0; j < 9; j++) { const z = -18 - j * 19; for (let i = 0; i <= 30; i++) { const u = i / 30; bulb(-15.4 + 30.8 * u, 11.6 - 2.9 * (1 - (2 * u - 1) ** 2), z + Math.sin(u * PI) * 1.2, .3, .66 - j * .055 + u * .02, i / 5 + j, 2); } }
-  const palms = []; for (let j = 0; j < 3; j++) for (const s of [-1, 1]) for (const d of [3.4, -51.5]) palms.push([s * (12.2 + rnd() * .5), -14 - j * 58 + d, 11.5 + rnd() * 3, rnd() * 6]); for (const s of [-1, 1]) palms.push([s * 17, 6.5, 10.4, 1 + s], [s * 43, 8.5, 12.6, 3 + s]);
+  const palms = []; for (let j = 0; j < 3; j++) for (const s of [-1, 1]) for (const d of [3.4, -51.5]) palms.push([s * (12.2 + rnd() * .5), -14 - j * 58 + d, 11.5 + rnd() * 3, rnd() * 6]); for (const s of [-1, 1]) { if (!holiday || s < 0) palms.push([s * 17, 6.5, 10.4, 1 + s]);   /* the tree stands there for the holidays */
+    palms.push([s * 43, 8.5, 12.6, 3 + s]); }
   many(new CylinderGeometry(.16, .3, 1, 8), dark, palms.map(([x, z, h]) => q => { q.position.set(x, h / 2, z); q.scale.y = h; }));
   { const f = new PlaneGeometry(1, 5.4, 4, 9), p = f.attributes.position; for (let i = 0; i < p.count; i++) { const u = (p.getY(i) + 2.7) / 5.4, x = p.getX(i) * 1.15 * Math.sin(clamp(u * 1.04 + .06) * PI) ** .8; p.setXYZ(i, x, 1.5 * Math.sin(u * 2.1) - 2.5 * u * u - Math.abs(x) * .75, u * 4.7); } f.computeVertexNormals();
     const L = []; palms.forEach(([x, z, h, a]) => { for (let i = 0; i < 13; i++) L.push(q => { q.position.set(x, h - .05, z); q.rotation.set((i % 3) * .2 - .22, a + i * PI * 2 / 13, 0, "YXZ"); q.scale.setScalar(.82 + (i % 4) * .08); }); }); many(f, leaf, L); }
@@ -196,6 +198,8 @@ export function createLot({ calm = false } = {}) {
   /* everything that never moves and shares a finish is drawn in one go */
   for (const mat of [metal, dark, iron, farMetal]) { const set = scene.children.filter(m => m.isMesh && !m.isInstancedMesh && m.material === mat); if (set.length > 1) { const geo = mergeGeometries(set.map(m => { m.updateMatrix(); return m.geometry.applyMatrix4(m.matrix); })); set.forEach(m => scene.remove(m)); add(geo, mat); } }
 
+  const xmas = holiday ? dressLot({ scene, PX, arch, stages: STAGES.length, shore: SHORE }) : null;
+
   const target = new WebGLRenderTarget(4, 4, { type: HalfFloatType, samples: 4 }), composer = new EffectComposer(renderer, target), bloom = new UnrealBloomPass(new Vector2(4, 4), .38, .55, .92); composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
 
   /* ---- running it */
@@ -218,10 +222,10 @@ export function createLot({ calm = false } = {}) {
     }
     leaves.forEach(({ g, s }) => { g.rotation.y = s * open * 1.72; }); booms.forEach(({ g, s }) => { g.rotation.z = -s * lift * 1.4; });
     beams.forEach(b => { let ax = Math.sin(T * .21 + b.ph) * .42 + Math.sin(T * .13 + b.ph * 2) * .16, az = -.26 + Math.sin(T * .17 + b.ph * 1.7) * .2; if (b.follow && T - ptr.at < 4) { ax = .22 + ptr.tx * -.9 - .15; az = -.32 + ptr.ty * -.3; } b.a += (ax - b.a) * Math.min(1, dt * 2.6); b.b += (az - b.b) * Math.min(1, dt * 2.6); b.m.rotation.set(b.b, 0, b.a); });
-    road.material.uniforms.time.value = bulbMat.uniforms.time.value = shell.material.uniforms.time.value = T; lay(); place();
+    road.material.uniforms.time.value = bulbMat.uniforms.time.value = shell.material.uniforms.time.value = T; if (xmas) xmas.tick(T, on, sick); lay(); place();
   }
   const draw = () => { drawn++; composer.render(); };
-  function size() { if (!host) return; const w = Math.max(2, host.clientWidth), h = Math.max(2, host.clientHeight), r = Math.min(window.devicePixelRatio || 1, ratio); renderer.setPixelRatio(r); renderer.setSize(w, h, false); composer.setPixelRatio(r); composer.setSize(w, h); bloom.setSize(w * r / 2, h * r / 2); camera.aspect = asp = w / h; bulbMat.uniforms.scale.value = shell.material.uniforms.scale.value = h * r / (2 * Math.tan(20 * PI / 180)); place(); if (!raf) draw(); }
+  function size() { if (!host) return; const w = Math.max(2, host.clientWidth), h = Math.max(2, host.clientHeight), r = Math.min(window.devicePixelRatio || 1, ratio); renderer.setPixelRatio(r); renderer.setSize(w, h, false); composer.setPixelRatio(r); composer.setSize(w, h); bloom.setSize(w * r / 2, h * r / 2); camera.aspect = asp = w / h; bulbMat.uniforms.scale.value = shell.material.uniforms.scale.value = h * r / (2 * Math.tan(20 * PI / 180)); if (xmas) xmas.size(bulbMat.uniforms.scale.value, asp); place(); if (!raf) draw(); }
   const memo = paceOf("lot"); let level = 0; const ease3 = l => { level = l; if (l >= 1) ratio = 1; if (l >= 2) { bloom.enabled = false; ratio = .8; road.getRenderTarget().setSize(320, 200); } if (l >= 3) ratio = .55; }; if (memo.was) ease3(Math.min(3, memo.was));
   function loop(n) {
     raf = 0; if (dead || !host || !seen || document.hidden) return; const gap = Math.max(0, n - last); last = n; gaps[drawn % 9] = gap; pace = [...gaps].sort((a, b) => a - b)[4];
@@ -243,7 +247,7 @@ export function createLot({ calm = false } = {}) {
     theme(t) {
       const q = t || { metal: "#e0a83e", warm: "#ffd68a", far: "#7a45e0", sky: [.055, .012, .17], glow: [.42, .17, .035] }, w = new Color(q.warm), f = new Color(q.far), m = new Color(q.metal);
       metal.color.copy(m); farMetal.color.copy(m); farMetal.emissive.copy(m).lerp(w, .4); lamps.forEach(l => l.tint.copy(w)); boardMat.color.set("#fff"); lamps.find(l => l.m === boardMat).tint.set("#ffffff").lerp(w, .35); bulbMat.uniforms.c.value.copy(w); beamMat.uniforms.c.value.copy(w).lerp(f, .3); look3[0].copy(w); look3[1].set(q.paper && q.warm === "#f2f8ff" ? "#ffc163" : q.metal); look3[2].set(q.warm === "#f2f8ff" ? "#5fa8ff" : q.far);   /* the white lot keeps its only colour for the fireworks */
-      sky.material.uniforms.ca.value.set(...q.sky); sky.material.uniforms.cb.value.set(...q.glow); leaf.color.copy(f).lerp(new Color("#1c2a20"), .75).multiplyScalar(.5); panels.forEach(([p, far, k]) => p.color.copy(far ? f : w).multiplyScalar(k)); relight(); if (!raf && host) { step(0); draw(); }
+      sky.material.uniforms.ca.value.set(...q.sky); sky.material.uniforms.cb.value.set(...q.glow); leaf.color.copy(f).lerp(new Color("#1c2a20"), .75).multiplyScalar(.5); if (holiday) leaf.color.lerp(new Color("#c9d6e4"), .4); panels.forEach(([p, far, k]) => p.color.copy(far ? f : w).multiplyScalar(k)); relight(); if (!raf && host) { step(0); draw(); }
     },
     /* the lights are on already for someone who has been here today */
     lit() { on = Math.max(on, .8); arrive = Math.max(arrive, .55); },

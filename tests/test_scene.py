@@ -10,7 +10,7 @@ JS, BOOK, CSS, LOGIN = ((UI / f).read_text(encoding="utf-8") for f in ("studio.j
 
 def test_the_built_scene_matches_its_source_and_needs_no_internet():
     built = (UI / "scene3d.js").read_text(encoding="utf-8")
-    sha = hashlib.sha256((ROOT / "ui3d" / "scene.js").read_bytes() + (ROOT / "ui3d" / "jonny.js").read_bytes() + (ROOT / "ui3d" / "lot.js").read_bytes()).hexdigest()[:16]
+    sha = hashlib.sha256((ROOT / "ui3d" / "scene.js").read_bytes() + (ROOT / "ui3d" / "jonny.js").read_bytes() + (ROOT / "ui3d" / "lot.js").read_bytes() + (ROOT / "ui3d" / "holiday.js").read_bytes()).hexdigest()[:16]
     assert f"({sha})" in built[:300], "ui3d/scene.js changed: run scripts/build_scene.sh"
     assert (UI / "vendor" / "LICENSE-three.txt").exists() and (UI / "fonts" / "LICENSE-CourierPrime.txt").exists()
     assert not re.search(r"""(?:import|from)\s*\(?["']https?:""", built + BOOK)

@@ -4,6 +4,11 @@ Every change to the Studio gets an entry here, newest first, in the release that
 
 Revisions before 0.3.1 are recorded only in the register (S-01 to S-23).
 
+## 2.4.5 (25 Dec 2026), happy holidays
+Tim: "can we have a happy holidays message on the studio message today for the saracen bridge", then "put some christmas lights around as well make it feel like chritms  maybe a tree and some snow".
+- New: the sign over the studio gate, the line on the sign-in page and the greeting on Home say "Happy holidays" from 24 December to 1 January, then go back to normal by themselves. (S-186)
+- New, for the same days: a lit tree with presents by the gate, wreaths, coloured lights on the gate, walls and stages, and falling snow with drifts and white rooftops. The snow follows the ride in, and Home's bridge has snow and coloured lights. (S-187)
+
 ## 2.4.4 (22 Dec 2026), music on, and kinder to ordinary laptops
 Tim: "Flawless but this is a 5090 laptop", "No music though", "Maybe a little button that says animations off", "where did the book opening animation and the bridge crossing animations go?".
 - Back: the bridge crossing. The studio gate (2.4.0) had replaced it; the ride now goes through the gate, down the lot, onto the deck and across the bridge, and the music's last chord lands over the water. (S-182)
